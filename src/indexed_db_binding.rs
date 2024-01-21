@@ -1,0 +1,192 @@
+use chrono::NaiveDate;
+use gloo_console::log;
+use gloo_utils;
+use web_sys::console::log;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::future::IntoFuture;
+use std::hash::Hash;
+
+use gloo_utils::format::JsValueSerdeExt;
+
+use indexed_db_futures::request::{IdbOpenDbRequestLike, OpenDbRequest};
+
+use indexed_db_futures::{IdbDatabase, IdbKeyPath, IdbQuerySource, IdbVersionChangeEvent};
+
+use wasm_bindgen::JsValue;
+use web_sys::IdbIndexParameters;
+use web_sys::IdbTransactionMode::{Readonly, Readwrite};
+
+const STORE_NAME: &str = "logs";
+const DB_NAME: &str = "LogsData";
+const DB_VERSION: u32 = 9;
+
+pub async fn load_indexed_db() -> IdbDatabase {
+    let mut db_req: OpenDbRequest = IdbDatabase::open_u32(DB_NAME, DB_VERSION).unwrap();
+    db_req.set_on_upgrade_needed(Some(
+        |event: &IdbVersionChangeEvent| -> Result<(), JsValue> {
+            // Check if the object store exists; create it if it doesn't
+            log!("upgrading indexed db");
+            if event
+                .db()
+                .object_store_names()
+                .any(|store_name| store_name == STORE_NAME)
+            {
+                event.db().delete_object_store(STORE_NAME).unwrap();
+            }
+            if None == event.db().object_store_names().find(|n| n == STORE_NAME) {
+                let store = event.db().create_object_store(STORE_NAME).unwrap();
+                let mut params = IdbIndexParameters::new();
+                params.unique(false);
+                params.multi_entry(false);
+                params.locale(None);
+                store
+                    .create_index_with_params("boss_id", &IdbKeyPath::str("boss_id"), &params)
+                    .unwrap();
+            }
+            Ok(())
+        },
+    ));
+    return db_req.into_future().await.unwrap();
+}
+
+pub fn add_log_data<T>(db: &IdbDatabase, url: &str, value: &T)
+where
+    T: ?Sized + serde::Serialize,
+{
+    let transaction = db
+        .transaction_on_one_with_mode(STORE_NAME, Readwrite)
+        .unwrap();
+    let store = transaction.object_store(STORE_NAME).unwrap();
+    let js_value = <JsValue as JsValueSerdeExt>::from_serde(&value).unwrap();
+    let key = url.split("dps.report/").last().unwrap();
+    store.put_key_val_owned(key, &js_value).unwrap();
+}
+
+pub async fn has_log_data(db: &IdbDatabase, url: &str) -> bool {
+    let transaction = db
+        .transaction_on_one_with_mode(STORE_NAME, Readonly)
+        .unwrap();
+    let store = transaction.object_store(STORE_NAME).unwrap();
+    let key = url.split("dps.report/").last().unwrap();
+    let result = store
+        .open_cursor_with_range(&JsValue::from_str(key))
+        .unwrap()
+        .await;
+    match result {
+        Ok(option) => match option {
+            None => false,
+            Some(_) => true,
+        },
+        Err(..) => false,
+    }
+}
+
+pub async fn get_log_data<T>(db: &IdbDatabase, url: &str) -> Option<T>
+where
+    T: for<'a> serde::Deserialize<'a>,
+{
+    let transaction = db
+        .transaction_on_one_with_mode(STORE_NAME, Readonly)
+        .unwrap();
+    let store = transaction.object_store(STORE_NAME).unwrap();
+    let key = url.split("dps.report/").last().unwrap();
+    return match store.get_owned(key).unwrap().await.unwrap() {
+        None => None,
+        Some(value) => Some(JsValueSerdeExt::into_serde(&value).unwrap()),
+    };
+}
+
+pub async fn get_logs_for_boss<T, U>(
+    db: &IdbDatabase,
+    boss_id: &String,
+    transformer: fn(String, T) -> U,
+) -> Option<Vec<U>>
+where
+    T: for<'a> serde::Deserialize<'a>,
+{
+    let transaction = db
+        .transaction_on_one_with_mode(STORE_NAME, Readonly)
+        .unwrap();
+    let store = transaction.object_store(STORE_NAME).unwrap();
+    let range = JsValue::from_str(&boss_id.as_str());
+    let index = store.index("boss_id").unwrap();
+    let cursor = index.open_cursor_with_range(&range).unwrap();
+    let db_result = cursor.await;
+    match db_result {
+        Ok(Some(cursor_result)) => {
+            let mut result = Vec::<U>::new();
+            loop {
+                let url = cursor_result.primary_key().unwrap();
+                let value = JsValueSerdeExt::into_serde(&cursor_result.value()).unwrap();
+                result.push(transformer(url.as_string().unwrap(), value));
+                if !cursor_result.continue_cursor().unwrap().await.unwrap() {
+                    break;
+                }
+            }
+            return Some(result);
+        }
+        Ok(None) => {
+            log!("No value");
+            log!(range);
+            None
+        }
+        Err(value) => {
+            log!(value);
+            None
+        }
+    }
+}
+
+pub async fn get_logs_filtered_grouped<T, U, G>(
+    db: &IdbDatabase,
+    filter: fn(&T) -> bool,
+    transformer: fn(String, T) -> U,
+    group_fn: fn(&T) -> G, 
+) -> Option<HashMap<G, Vec<U>>>
+where
+    T: for<'a> serde::Deserialize<'a>,
+    G: Eq + Hash
+{
+    let transaction = db
+        .transaction_on_one_with_mode(STORE_NAME, Readonly)
+        .unwrap();
+    let store = transaction.object_store(STORE_NAME).unwrap();
+    let cursor = store.open_cursor().unwrap();
+    let db_result = cursor.await;
+    match db_result {
+        Ok(value) => match value {
+            Some(cursor_result) => {
+                let mut result = HashMap::<G, Vec<U>>::new();
+                loop {
+                    let url = cursor_result.primary_key().unwrap();
+                    let value = JsValueSerdeExt::into_serde(&cursor_result.value()).unwrap();
+                    if filter(&value) {
+                        log!("[DB FL IN]", url.clone());
+                        let key = group_fn(&value);
+                        let vt = transformer(url.as_string().unwrap(), value);
+                        match result.entry(key) {
+                            Entry::Occupied(mut o) => o.get_mut().push(vt),
+                            Entry::Vacant(v) => {
+                                v.insert(vec![vt]);
+                            }
+                        };
+                    }
+                    if !cursor_result.continue_cursor().unwrap().await.unwrap() {
+                        break;
+                    }
+                }
+                log!("[DB FL RE]");
+                return Some(result);
+            }
+            None => {
+                log!("No value");
+                None
+            }
+        },
+        Err(value) => {
+            log!(value);
+            None
+        }
+    }
+}

@@ -1,0 +1,3 @@
+[[proxy]]
+rewrite = "/logs/"
+backend = "http://localhost:8081/"

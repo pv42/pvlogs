@@ -1,0 +1,332 @@
+use chrono::{DateTime, NaiveDateTime, Utc};
+use cmp::Ordering;
+use std::cmp;
+use yew::prelude::*;
+use yew_bootstrap::component::Spinner;
+use yew_bootstrap::util::Color as BTSColor;
+
+use crate::builds::BuildGuesser;
+use crate::components::boss_details::gen_player_build_icons;
+use crate::components::boss_details::get_color_from_gradient;
+use crate::components::boss_details::ShortLogInfo;
+use crate::components::table_v2::TableColAlignment;
+use crate::components::table_v2::TableHeaderEntry;
+use crate::components::table_v2::TableV2;
+use crate::indexed_db_binding;
+use crate::views::boss_view::BossesNav2;
+use elite_insight_json::ei_dto::ei_data_types::EIWeaponType;
+use elite_insight_json::gw2_data;
+use elite_insight_json::gw2_data::DamageModID;
+use elite_insight_json::gw2_data::GW2Encounter;
+use elite_insight_json::gw2_data::GW2SkillID;
+
+use gloo_console::log;
+
+#[derive(Properties, PartialEq)]
+pub(crate) struct BuildViewProps {
+    pub(crate) build_hash: u64,
+}
+
+pub(crate) enum BuildViewMessage {
+    LogsLoadedMsg(Vec<ShortLogInfo>),
+    BossSelectedMsg(GW2Encounter),
+}
+
+pub(crate) struct BuildView {
+    loaded_logs: Option<Vec<ShortLogInfo>>,
+    selected_boss: Option<GW2Encounter>,
+}
+
+impl Component for BuildView {
+    type Message = BuildViewMessage;
+    type Properties = BuildViewProps;
+
+    fn create(_ctx: &Context<Self>) -> Self {
+        return BuildView {
+            loaded_logs: None,
+            selected_boss: None,
+        };
+    }
+
+    fn update(&mut self, _ctx: &Context<Self>, msg: Self::Message) -> bool {
+        match msg {
+            BuildViewMessage::LogsLoadedMsg(logs) => {
+                self.loaded_logs = Some(logs);
+                true
+            }
+            BuildViewMessage::BossSelectedMsg(encounter) => {
+                self.loaded_logs = None;
+                self.selected_boss = Some(encounter);
+                true
+            }
+        }
+    }
+
+    fn view(&self, ctx: &Context<Self>) -> Html {
+        let build = BuildGuesser::new()
+            .get_by_hash(ctx.props().build_hash)
+            .unwrap();
+        let weapons = build
+            .weapons
+            .iter()
+            .filter(|weapon| match weapon {
+                EIWeaponType::TwoHand => false,
+                EIWeaponType::Unknown => false,
+                _ => true,
+            })
+            .map(|weapon| {
+                html! { <> {weapon} {" "} </> }
+            });
+        let link = ctx.link();
+        let on_boss_select = {
+            let mut selected_boss = self.selected_boss.clone();
+            let link = link.clone();
+            Callback::from(move |boss: GW2Encounter| {
+                link.send_message(BuildViewMessage::BossSelectedMsg(boss))
+            })
+        };
+        let prof_icon_url = format!("/img/{}_tango_icon_20px.png", &build.profession);
+        let selected_boss = self.selected_boss.clone();
+        if selected_boss.is_some() {
+            ctx.link().send_future(async move {
+                let selected_boss = selected_boss.clone();
+                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let build_guesser = BuildGuesser::new();
+                let logs = indexed_db_binding::get_logs_for_boss(
+                    &indexed_db,
+                    &selected_boss.unwrap().name_id,
+                    |log_id, data| ShortLogInfo {
+                        url: format!("https://dps.report/{}", log_id),
+                        data,
+                    },
+                )
+                .await
+                .unwrap_or(Vec::new())
+                .into_iter()
+                .filter(|log| {
+                    for player in &log.data.players {
+                        if player.build_hash == build.hash {
+                            return true;
+                        }
+                    }
+                    return false;
+                })
+                .collect();
+                BuildViewMessage::LogsLoadedMsg { 0: logs }
+            });
+        }
+
+        html! {
+        <div class="overflow-auto">
+        <div class="container mt-2">
+            <h2>
+                <img src={prof_icon_url.clone()} alt={build.profession.clone()} class="icon-build-title"/> { build.name }
+            </h2>
+            <table>
+                <tr><td>{"Profession:"}</td><td> <img src={prof_icon_url} alt={build.profession.clone()} class="small-icon"/>   {build.profession}</td></tr>
+                <tr><td>{"Boons:"}</td><td>
+                    if build.alac { <img class={"small-icon"} src={"/img/30328_alacrity.png"}/> }
+                    if build.quick { <img class={"small-icon"} src={"/img/1187_quickness.png"}/> }
+                </td></tr>
+                <tr><td>{"Healing:"}</td><td> if build.heal { {"Yes"} } else { {"No"} }</td></tr>
+                <tr><td>{"Damage Type:"}</td><td> { build.damage_type.to_string() } </td></tr>
+                <tr><td>{"Weapons:"}</td><td> { for weapons.clone()} if weapons.count() == 0 { {"Any"} } </td></tr>
+            </table>
+            <BossesNav2 bosses={gw2_data::get_encounters()} on_click={on_boss_select.clone()} current_boss={ self.selected_boss.clone()}/>
+            <div>
+            if self.loaded_logs.is_some() {
+                <TableV2<ShortLogInfo> data={self.loaded_logs.clone().unwrap()} table_id="succesful-attempts-tbl" columns={vec![
+                        Box::new(TableHeaderEntry::sortable_w(
+                            "Date".to_string(),
+                            |row: &ShortLogInfo| {
+                                let date: DateTime<Utc> = DateTime::from_utc(NaiveDateTime::from_timestamp(row.data.start_time / 1000, 0), Utc);
+                                html! {date.format("%d.%m.%Y")}
+                            },
+                            |a, b| a.data.start_time.cmp(&b.data.start_time),
+                            100
+                        )),Box::new(TableHeaderEntry::sortable_w(
+                                "Duration".to_string(),
+                                |row| {
+                                    let mins = row.data.duration / (60 * 1000);
+                                    let secs = (row.data.duration as f64 / (1000.0)) % 60.0;
+                                    html!{ format!("{:02}:{:0>5.2}", mins, secs)}
+                                },
+                                |a, b| a.data.duration.cmp(&b.data.duration),
+                                80,
+                            )),
+                            Box::new(TableHeaderEntry::sortable(
+                                "Alac".to_string(),
+                                |row| {
+                                    gen_player_build_icons(row, &BuildGuesser::new() ,|player|
+                                        player.group_buff_generation.get(&(GW2SkillID::AlacrityBuff as i32)).unwrap() +
+                                        player.off_group_buff_generation.get(&(GW2SkillID::AlacrityBuff as i32)).unwrap()
+                                            >= 30.
+                                    )
+                                },
+                                |_, _| Ordering::Equal
+                            )),
+                            Box::new(TableHeaderEntry {
+                                name: "A%".to_string(),
+                                content: |row| {
+                                    let mut sub_uptime_data = row.data.get_sub_uptimes(GW2SkillID::AlacrityBuff as i32);
+                                    sub_uptime_data.sort_by(|(sub1, _ ), (sub2, _ )| sub1.cmp(sub2));
+                                    let mut subs_html = vec![];
+                                    let mut row_index = 1;
+                                    for (sub, uptime) in sub_uptime_data {
+                                        let style = format!("background: {}; grid-column: 2; grid-row: {row_index}", get_color_from_gradient(uptime, 50.0, 77.0, 98.0));
+                                        subs_html.push(
+                                        html!{
+                                            <span style={style}> {format!("G{sub}: {uptime:.0}%")} </span>
+                                        });
+                                        row_index += 1;
+                                    }
+                                    let uptime = row.data.get_squad_uptime(GW2SkillID::AlacrityBuff as i32);
+                                    html!{
+                                        <>
+                                            <span class="boon-grid-main">
+                                            {format!("{:.1}%", uptime)}
+                                            </span>
+                                            { for subs_html }
+                                        </>
+                                    }
+                                },
+                                cmp_fn: |a, b|
+                                    a.data.get_squad_uptime(GW2SkillID::AlacrityBuff as i32).total_cmp(
+                                    &b.data.get_squad_uptime(GW2SkillID::AlacrityBuff as i32)),
+                                is_sortable: true,
+                                bg_color: Some(|row|{
+                                    let uptime = row.data.get_squad_uptime(GW2SkillID::AlacrityBuff as i32);
+                                    get_color_from_gradient(uptime, 50.0, 77.0, 98.0)
+                                }),
+                                class: Some("boon-grid-td".to_owned()),
+                                ..Default::default()
+                            }),
+                            Box::new(TableHeaderEntry {
+                                name: "Quick".to_string(),
+                                content: |row| {
+                                    gen_player_build_icons(row, &BuildGuesser::new() ,|player|
+                                        player.group_buff_generation.get(&(GW2SkillID::QuicknessBuff as i32)).unwrap() +
+                                        player.off_group_buff_generation.get(&(GW2SkillID::QuicknessBuff as i32)).unwrap()
+                                            >= 30.
+                                    )
+                                },
+                                alignment: TableColAlignment::AlignEnd,
+                                ..Default::default()
+                            }),
+                            Box::new(TableHeaderEntry {
+                                name: "Q%".to_string(),
+                                content: |row| {
+                                    html!{ format!("{:.1}%", row.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32)) }
+                                },
+                                cmp_fn: |a, b|
+                                    a.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32).total_cmp(
+                                    &b.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32)),
+                                is_sortable: true,
+                                bg_color: Some(|row|{
+                                    let uptime = row.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32);
+                                    get_color_from_gradient(uptime, 50.0, 77.0, 98.0)
+                                }),
+                                alignment: TableColAlignment::AlignStart,
+                                ..Default::default()
+                            }),
+                            Box::new(TableHeaderEntry {
+                                name: "Other".to_string(),
+                                content: |row| {
+                                    gen_player_build_icons(row, &BuildGuesser::new() ,|player|
+                                        player.group_buff_generation.get(&(GW2SkillID::QuicknessBuff as i32)).unwrap() +
+                                        player.off_group_buff_generation.get(&(GW2SkillID::QuicknessBuff as i32)).unwrap() < 30. &&
+                                        player.group_buff_generation.get(&(GW2SkillID::AlacrityBuff as i32)).unwrap() +
+                                        player.off_group_buff_generation.get(&(GW2SkillID::AlacrityBuff as i32)).unwrap() < 30.
+                                    )
+                                },
+                                cmp_fn: |_, _| Ordering::Equal,
+                                is_sortable: false,
+                                alignment: TableColAlignment::AlignStart,
+                                ..Default::default()
+                            }),
+                            Box::new(TableHeaderEntry {
+                                name: "Might".to_string(),
+                                content: |row| {
+                                    html!{ format!("{:.1}", row.data.get_squad_uptime(GW2SkillID::MightBuff as i32)) }
+                                },
+                                cmp_fn: |a, b|
+                                    a.data.get_squad_uptime(GW2SkillID::MightBuff as i32).total_cmp(
+                                    &b.data.get_squad_uptime(GW2SkillID::MightBuff as i32)),
+                                is_sortable: true,
+                                bg_color: Some(|row|{
+                                    let uptime = row.data.get_squad_uptime(GW2SkillID::MightBuff as i32);
+                                    get_color_from_gradient(uptime, 13.0, 19.0, 24.5)
+                                }),
+                                alignment: TableColAlignment::AlignStart,
+                                ..Default::default()
+                            }),
+                            Box::new(TableHeaderEntry {
+                                name: "Prot".to_string(),
+                                content: |row| {
+                                    html!{ format!("{:.1}%", row.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32)) }
+                                },
+                                cmp_fn: |a, b|
+                                    a.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32).total_cmp(
+                                    &b.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32)),
+                                is_sortable: true,
+                                bg_color: Some(|row|{
+                                    let uptime = row.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32);
+                                    get_color_from_gradient(uptime, 0.0, 55.0, 98.0)
+                                }),
+                                alignment: TableColAlignment::AlignStart,
+                                ..Default::default()
+                            }),
+                            Box::new(TableHeaderEntry {
+                                name: "Sc.".to_string(),
+                                content: |row| {
+                                    html!{ format!("{:.1}%", row.data.get_squad_uptime(DamageModID::Scholar as i32)) }
+                                },
+                                cmp_fn: |a, b|
+                                    a.data.get_squad_uptime(DamageModID::Scholar as i32).total_cmp(
+                                    &b.data.get_squad_uptime(DamageModID::Scholar as i32)),
+                                is_sortable: true,
+                                bg_color: Some(|row|{
+                                    let uptime = row.data.get_squad_uptime(DamageModID::Scholar as i32);
+                                    get_color_from_gradient(uptime, 50.0, 77.0, 98.0)
+                                }),
+                                alignment: TableColAlignment::AlignStart,
+                                ..Default::default()
+                            }),
+                            Box::new(TableHeaderEntry {
+                                name: "#Healer".to_string(),
+                                content: |row| {
+                                    let heal_count = row.data.players.iter().fold(0, |state, player| {
+                                        let build = BuildGuesser::new().get_by_hash(player.build_hash);
+                                        match build {
+                                            None => state,
+                                            Some(build) => if build.heal { 1 + state } else { state },
+                                        }
+                                    });
+                                    html!{heal_count}
+                                },
+                                cmp_fn: |_, _| Ordering::Equal,
+                                is_sortable: false,
+                                bg_color: None,
+                                alignment: TableColAlignment::AlignStart,
+                                ..Default::default()
+                            }),
+                            Box::new(TableHeaderEntry {
+                                name: "Log".to_string(),
+                                content: |row| { html!{ <a href={row.url.clone()} target={"_blank"}>{"Link"}</a> }},
+                                cmp_fn: |_, _| Ordering::Equal,
+                                is_sortable: false,
+                                bg_color: None,
+                                alignment: TableColAlignment::AlignStart,
+                                ..Default::default()
+                            })
+                ]} />
+            } else if self.selected_boss.is_some() {
+                <strong>{"Loading ..."}</strong>
+                <Spinner style={BTSColor::Primary} class="ms-3"/>
+            }
+            </div>
+        </div>
+        </div>
+        }
+    }
+}

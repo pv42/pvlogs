@@ -1,0 +1,16 @@
+target/**
+dist/**
+
+*.d
+*.exe
+*.pdb
+*.dll
+
+*.avi
+CMakeFiles/*
+assets/*
+data/*
+img/*
+src/test-indexeddb.html
+download_asset.py
+https---i.imgur.com-3IBkNM6.png

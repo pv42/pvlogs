@@ -1,0 +1,125 @@
+use std::collections::HashMap;
+
+use chrono::{NaiveDate, Datelike};
+use elite_insight_json::gw2_data;
+use yew::prelude::*;
+use yew_bootstrap::component::Spinner;
+use yew_bootstrap::util::Color as BTSColor;
+
+use crate::components::boss_details::{ShortLogData, ShortLogInfo};
+use crate::indexed_db_binding;
+
+pub struct TimelineMessage {
+    logs: HashMap<NaiveDate,Vec<ShortLogInfo>>,
+}
+
+#[derive(Properties, PartialEq)]
+pub struct TimelineProps {}
+
+pub struct Timeline {
+    is_loading: bool,
+    logs: Vec<(NaiveDate, Vec<ShortLogInfo>)>,
+}
+
+const WING_COLORS: [& 'static str; 14] = ["black", "#DE5B49" , "#E37B40", "#F0CA4D", "#347F1F", "#41a7b0", "#2A42A9", "#4F0080", "#42f7ff", "#55a10a", "#d3a047", "gray", "gray", "gray"];
+
+impl Component for Timeline {
+    type Message = TimelineMessage;
+    type Properties = TimelineProps;
+
+    fn create(_ctx: &Context<Self>) -> Self {
+        Timeline {
+            is_loading: true,
+            logs: vec![],
+        }
+    }
+    fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
+        for (date, logs) in msg.logs {
+            self.logs.push((date, logs))
+        }
+        self.logs.sort_by(|(date1, _), (date2, _)| date2.cmp(date1));
+        self.is_loading = false;
+        
+        true
+    }
+    fn view(&self, ctx: &Context<Self>) -> Html {
+        if self.is_loading {
+            html! {
+                <div class="d-flex align-items-center justify-content-center mt-3">
+                    <strong>{"Loading ..."}</strong>
+                    <Spinner style={BTSColor::Primary} class="ms-3"/>
+                </div>
+            }
+        } else {
+            let days = self.logs.iter().map(|(date, logs)| {
+                let mut logs_sorted = logs.clone();
+                logs_sorted.sort_by(|log1, log2| log1.data.start_time.cmp(&log2.data.start_time));
+                let mut logs_html = vec![];
+                let mut last_end = 0;
+                for (index, log) in logs_sorted.iter().enumerate() {
+                    let encounter = gw2_data::get_encounter_by_id(&log.data.boss_id);
+                    let wing = encounter.clone().map(|enc| enc.wing).unwrap_or(0) as usize;
+                    let name = encounter.map(|enc| enc.short_name).unwrap_or_else(||log.data.boss_id.clone());
+                    let mut spacer_width = (log.data.start_time - last_end) as f64 / 8800.0;
+                    let mut spacer_color = "#999";
+                    if spacer_width > 400.0 {
+                        spacer_width = 100.0;
+                        spacer_color = ""
+                    }
+                    logs_html.push(html!{
+                        <>
+                        if index > 0 {
+                            <span style={format!("width: {spacer_width:.1}px; display: inline-block; background: {spacer_color};height: 40px;")}></span>
+                        }
+                        <span style={format!("width: {:.1}px; display: inline-block; line-height: 16px; overflow: hidden; background:linear-gradient(#aec951 80%, {} 20%); height: 40px;", log.data.duration as f64 / 8800.0, WING_COLORS[wing])}>{name}</span>
+                        </>
+                    });
+                    last_end = log.data.start_time + log.data.duration;
+                }
+                html! {
+                    <div>
+                        <span style="line-height:16px;display:inline-block;">
+                        { date.format("%d.").to_string()}
+                        <br/>
+                        { date.format("%m.").to_string()}
+                        </span>
+                        { for logs_html}
+                    </div>
+                }    
+            });
+            html!{
+                <div class="overflow-auto">
+                    <div class="container mt-2">
+                { for days }
+                </div>
+                </div>
+            }
+        }
+    }
+    fn rendered(&mut self, ctx: &Context<Self>, first_render: bool) {
+        if first_render {
+            ctx.link().send_future(async move {
+                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let logs = indexed_db_binding::get_logs_filtered_grouped(
+                    &indexed_db,
+                    |log: &ShortLogData| {
+                        let log_date = log.date();
+                        log_date.year() >= 2023 && gw2_data::get_encounter_by_id(&log.boss_id).map(|log| log.wing).unwrap_or(11) <= 10
+                    },
+                    |log_id, data| ShortLogInfo {
+                        url: format!("https://dps.report/{}", log_id),
+                        data,
+                    },
+                    |log| log.date()
+                )
+                .await;
+                TimelineMessage {
+                    logs: logs.unwrap(),
+                }
+            });
+            self.is_loading = true;
+        } else {
+            //nothing
+        }
+    }
+}
