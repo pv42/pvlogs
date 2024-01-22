@@ -88,7 +88,7 @@ where
         .transaction_on_one_with_mode(STORE_NAME, Readonly)
         .unwrap();
     let store = transaction.object_store(STORE_NAME).unwrap();
-    let key = url.split("dps.report/").last().unwrap();
+    let key: &str = url.split("dps.report/").last().unwrap();
     return match store.get_owned(key).unwrap().await.unwrap() {
         None => None,
         Some(value) => Some(JsValueSerdeExt::into_serde(&value).unwrap()),
@@ -134,6 +134,27 @@ where
             None
         }
     }
+}
+
+pub async fn get_all_data<T>( db: &IdbDatabase) -> Option<HashMap<String, T>>
+where
+    T: for<'a> serde::Deserialize<'a>,
+{
+    let transaction = db
+        .transaction_on_one_with_mode(STORE_NAME, Readonly)
+        .unwrap();
+    let store = transaction.object_store(STORE_NAME).unwrap();
+    let cursor_result = store.open_cursor().unwrap().await.unwrap()?;
+    let mut all_data = HashMap::new();
+    loop {
+        let url = cursor_result.primary_key().unwrap().as_string().unwrap();
+        let value = JsValueSerdeExt::into_serde(&cursor_result.value()).unwrap();
+        all_data.insert(url, value);
+        if !cursor_result.continue_cursor().unwrap().await.unwrap() {
+            break;
+        }
+    }
+    Some(all_data)
 }
 
 pub async fn get_logs_filtered_grouped<T, U, G>(

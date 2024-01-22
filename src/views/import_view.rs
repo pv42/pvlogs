@@ -4,18 +4,22 @@ use std::fmt::{Display, Formatter};
 
 use elite_insight_json::ei_dto::ei_actor::EIActor;
 use gloo_console::{error, log};
+use gloo_file::{Blob, BlobContents, ObjectUrl};
 use gloo_net::http::Request;
 use gloo_utils::document;
 use indexed_db_futures::IdbDatabase;
 use wasm_bindgen::JsCast;
-use yew::html::Scope;
+use web_sys::HtmlElement;
+use yew::html::{Scope, IntoPropValue};
 use yew::prelude::*;
 use yew_bootstrap::component::Button;
+
+use gloo_file::File;
 
 use crate::builds::BuildGuesser;
 use crate::components::check_box::CheckBox;
 use crate::indexed_db_binding;
-use crate::short_log_data::{ShortLogData, ShortLogPlayer};
+use crate::short_log_data::{ShortLogData, ShortLogPlayer, ShortLogInfo};
 use crate::views::import_view::GetEIError::{DPSReportError, GlooNetError, SerdeError};
 use crate::views::import_view::ImportState::Initial;
 use elite_insight_json::dps_report_api::DPSReportUploads;
@@ -49,6 +53,7 @@ pub enum ImportViewMessage {
     ImportProgress(ImportProgressDetail),
     ImportDone(ImportDoneDetail),
     ImportErrorMessage(String),
+    ExportDataMessage(HashMap<String, ShortLogData>)
 }
 
 #[derive(PartialEq)]
@@ -151,6 +156,18 @@ impl Component for ImportView {
                 self.import_error_text = format!("{}{}\n", self.import_error_text, msg);
                 false // update with other msg anyways
             }
+            ImportViewMessage::ExportDataMessage(data) => {
+                let window = web_sys::window().unwrap();
+                let a = document().create_element("a").unwrap();
+                let blob_data = serde_json::to_string(&data).unwrap();
+                let blob = Blob::new_with_options(blob_data.as_str(), Some("application/json"));
+                let blob_url = ObjectUrl::from(blob);
+                a.set_attribute("href", blob_url.as_ref()).unwrap();
+                a.set_attribute("download", "logs.json").unwrap();
+                let a_html_element: HtmlElement = a.dyn_into().unwrap();
+                a_html_element.click();
+                false
+            }
         }
     }
 
@@ -160,12 +177,14 @@ impl Component for ImportView {
         let link2 = link.clone();
         let link3 = link.clone();
         let link4 = link.clone();
+        let link5 = link.clone();
+        let link6 = link.clone();
         let import_lmc_callback = Callback::from(move |_| {
             let link = link.clone();
             link.send_message(ImportViewMessage::ImportStart);
             wasm_bindgen_futures::spawn_local(async move {
                 let indexed_db = indexed_db_binding::load_indexed_db().await;
-                let build_guesser = BuildGuesser::new();
+                //let build_guesser = BuildGuesser::new();
                 let mut logs_to_load = vec![];
                 let lmc = get_lm_cache().await;
                 let encounter_ids: HashSet<LMEncounter> =
@@ -270,6 +289,50 @@ impl Component for ImportView {
                 import_logs(&indexed_db, urls, link, false).await;
             })
         });
+        let import_file_callback = Callback::from(move |_| {
+            let link = link5.clone();
+            link.send_message(ImportViewMessage::ImportStart);
+            let file_input = document().get_element_by_id("fileimportdb").unwrap();
+            let file_input = file_input
+               .dyn_into::<web_sys::HtmlInputElement>()
+               .unwrap();
+            let file = file_input.files().unwrap().get(0).unwrap();
+            wasm_bindgen_futures::spawn_local(async move {
+                let file_ws = web_sys::File::from(file);
+                let file_gloo = gloo_file::File::from(file_ws); 
+                let string =  gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
+                let logs: HashMap<String, ShortLogData> = serde_json::from_str(&string).unwrap();
+                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let total = logs.len() as u32;
+                let mut processed = 0;
+                let mut imported = 0;
+                let reprocess = false;
+                for (log_url, data) in logs {
+                    link.send_message(ImportViewMessage::ImportProgress(ImportProgressDetail {
+                        total_logs: total,
+                        processed_logs: processed,
+                        imported_logs: imported,
+                    }));
+                    if !(indexed_db_binding::has_log_data(&indexed_db, &log_url).await) || reprocess {
+                        indexed_db_binding::add_log_data(&indexed_db, &log_url, &data);
+                        imported += 1;
+                    }
+                    processed += 1;
+                }
+                link.send_message(ImportViewMessage::ImportDone(ImportDoneDetail {
+                    total_logs: total,
+                    imported_logs: imported,
+                }));
+        });});
+        let export_callback = Callback::from(move |_| {
+            let link = link6.clone();
+            link.send_future(async {
+                let db = indexed_db_binding::load_indexed_db().await;
+                let data = indexed_db_binding::get_all_data(&db).await.unwrap();
+                ImportViewMessage::ExportDataMessage(data)
+                
+            });
+        });
         let hot_callback = Callback::from(move |(v, id): (bool, String)| {
             log!("hot", id, v);
         });
@@ -303,7 +366,12 @@ impl Component for ImportView {
                     <span class="input-group-text">{"Log Manager Data File"}</span>
                     <input class="form-control" type="file" id="filelogmanagerdb" aria-label="Log Manager File"/>
                 </div>
-                <Button text={"Import"} onclick={import_lmc_callback} disabled={self.state == ImportState::Importing}></Button>
+                if cfg!(debug_assertions) {
+                    <Button text={"Import"} onclick={import_lmc_callback} disabled={self.state == ImportState::Importing}></Button>
+                } else {
+                    {"Coming soon ... "}
+                }
+                
             </div>
             </div>
             <div class="col-6">
@@ -320,7 +388,25 @@ impl Component for ImportView {
             </div>
             <div class="col-6">
             <div class="border bg-light p-3 rounded">
+                <h5>{"Import database"}</h5>
+                <label for="fileimportdb" class="form-label">{"An exported database JSON file can be imported here."}</label>
+                <div class="input-group mb-3">
+                    <span class="input-group-text">{"Database File"}</span>
+                    <input class="form-control" type="file" id="fileimportdb" aria-label="Database File"/>
+                </div>
+                <Button text={"Import"} onclick={import_file_callback} disabled={self.state == ImportState::Importing}></Button>
+            </div>
+            </div>
+            <div class="col-6">
+            <div class="border bg-light p-3 rounded">
+                <h5>{"Export database"}</h5>
+                <Button text={"Export"} onclick={export_callback} disabled={self.state == ImportState::Importing}></Button>
+            </div>
+            </div>
+            <div class="col-6">
+            <div class="border bg-light p-3 rounded">
                 <h5>{"Reprocess logs"}</h5>
+                if cfg!(debug_assertions) {
                 <div class="input-group mb-1 no-select">
                     <div class="input-group-text">
                         <CheckBox  classes={classes!("mt-0")} id="chkReProcHoT" checked={ctx.props().hotrp} on_change={hot_callback.clone()}/>
@@ -374,6 +460,9 @@ impl Component for ImportView {
                     <label class="input-group-text bg-light" for="chkReProcEoD">{"EoD Strikes"}</label>
                 </div>
                 <Button text={"Start"} onclick={reprocessing_callback} disabled={self.state == ImportState::Importing}></Button>
+                } else {
+                    {"Coming soon... "}
+                }
             </div>
             </div>
             <div>
@@ -465,8 +554,14 @@ impl Display for GetEIError {
 }
 
 async fn get_ei_data(dps_report_url: &str) -> Result<EliteInsightData, GetEIError> {
-    let mut url = "/logs/getJson/".to_owned();
-    url.push_str(&dps_report_url[19..]);
+    let mut url;
+    if cfg!(debug_assertions) { // use local server for debugging
+        url= "/logs/getJson/".to_owned();
+        url.push_str(&dps_report_url[19..]);
+    } else {
+        url = "https://dps.report/getJson?permalink=".to_owned();
+        url.push_str(&dps_report_url[19..]);
+    }
     log!("downloading", &url);
     let req = Request::get(&url).send().await;
     return match req {

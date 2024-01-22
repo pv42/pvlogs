@@ -11,16 +11,13 @@ edition = "2021"
 [dependencies]
 elite_insight_json = {git = "https://gitlab.com/pv42/elite_insight_json_rs.git"}
 strum = "0.25"
-strum_macros = "0.25"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 chrono = { version="0.4", features=["serde"]}
 regex = "1.10"
-flate2 = "1.0"
 thiserror = "1.0"
-#opencv = "0.72"
-num-traits = "0.2"
-num-derive = "0.4"
+#num-traits = "0.2"
+#num-derive = "0.4"
 serde_repr = "0.1"
 
 #winit = "0.27"
@@ -40,7 +37,7 @@ yew = { version = "0.21", features = ["csr"] }
 yew-router = "0.18"
 yew-bootstrap = "0.10"
 web-sys = { version = "0.3.63", features = ["Document"] }
-wasm-bindgen = "0.2.84"
+wasm-bindgen = "0.2.90"
 wasm-bindgen-futures = "0.4"
 
 indexed_db_futures = { version = "0.4", features = ["cursors", "indices"] }
@@ -48,4 +45,5 @@ gloo-console = "0.3"
 gloo-net = "0.5"
 gloo-storage = "0.3"
 gloo-utils = "0.2.0"
+gloo-file = "0.3"
 

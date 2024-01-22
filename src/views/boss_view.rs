@@ -210,9 +210,9 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
                         <Button text="2024" onclick={set_date_2024} outline={true} size={ButtonSize::Small}></Button>
                         </ButtonGroup>
                         <ButtonGroup>
-                        <Button text="POF" onclick={set_date_pof} outline={true} size={ButtonSize::Small}></Button>
-                        <Button text="EOD" onclick={set_date_eod} outline={true} size={ButtonSize::Small}></Button>
-                        <Button text="Soto" onclick={set_date_soto} outline={true} size={ButtonSize::Small}></Button>
+                        <Button text="PoF" onclick={set_date_pof} outline={true} size={ButtonSize::Small}></Button>
+                        <Button text="EoD" onclick={set_date_eod} outline={true} size={ButtonSize::Small}></Button>
+                        <Button text="SoTo" onclick={set_date_soto} outline={true} size={ButtonSize::Small}></Button>
                         </ButtonGroup>
                         <Button text="All" onclick={set_date_all} outline={true} size={ButtonSize::Small}></Button>
                     </div>
@@ -222,7 +222,12 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
                     </ButtonGroup>
                     <div>
                         {"Builds:"}
-                        <BuildFilter/>
+                        if cfg!(debug_assertions) {
+                            <BuildFilter/>
+                        } else {
+                            <br/>
+                            { "Coming soon ..." }
+                        }
                     </div>
                 </div>
             </div>

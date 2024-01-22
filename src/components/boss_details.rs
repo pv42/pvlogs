@@ -1,12 +1,11 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::fmt::format;
 use std::ops::Deref;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use gloo_console::log;
 use gloo_storage::{LocalStorage, Storage};
-use num_traits::Pow;
+
 use serde::{Deserialize, Serialize};
 use web_sys::window;
 use yew::prelude::*;
@@ -712,6 +711,13 @@ impl Component for BossDetails {
                 }));
             }
         }
+        let on_toggle_more_cols =  {
+            Callback::from(
+            move |e: Event| {
+                log!(e); 
+                //self.show_more_columns = true;
+            })
+        };
         html! {
             <div class="container">
                 <ul class="nav nav-tabs" role="tablist">
@@ -762,8 +768,8 @@ impl Component for BossDetails {
                             <Spinner style={BTSColor::Primary} class="ms-3"/>
                         </div>
                     } else {
-                        <input class="form-check-input mt-0" type="checkbox" id="chkMoreColumns"/>
-                        <label class="ms-1" for="chkMoreColumns">{"W6"}</label>
+                        <input class="form-check-input mt-0" type="checkbox" id="chkMoreColumns" onchange={on_toggle_more_cols}/>
+                        <label class="ms-1" for="chkMoreColumns" >{"Show player columns"}</label>
                         <TableV2<ShortLogInfoProp> table_id="succesful-attempts-tbl" columns={successful_logs_colums} data={successful_log_sorted_prop} />
                     }
                     </div>
@@ -819,7 +825,7 @@ fn avg_and_std(data: &Vec<i64>) -> (f64, f64) {
     let avg = data.iter().fold(0, |sum, item| sum + item) as f64 / len_f64;
     let variance = data
         .iter()
-        .fold(0.0, |sq_sum, item| sq_sum + (avg - (*item as f64)).pow(2.0))
+        .fold(0.0, |sq_sum, item| sq_sum + (avg - (*item as f64)).powf(2.0))
         / len_f64;
     return (avg, variance.sqrt());
 }
