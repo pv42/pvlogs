@@ -157,6 +157,13 @@ impl ShortLogData {
                 "Stúbby",
                 "Bomboozled",
             ],
+            "oingo boingo.7095" => vec![
+                "Oingo Or Boingo",
+                "Oingo And Boingos",
+                "Oingo And Boingo",
+                "Oingonant",
+                "Oîngoboîngo",
+            ],
             _ => todo!("unknown acc: {}", account_name),
         };
         self.players

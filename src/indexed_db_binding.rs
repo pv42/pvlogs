@@ -136,7 +136,7 @@ where
     }
 }
 
-pub async fn get_all_data<T>( db: &IdbDatabase) -> Option<HashMap<String, T>>
+pub async fn get_all_data<T>(db: &IdbDatabase) -> Option<HashMap<String, T>>
 where
     T: for<'a> serde::Deserialize<'a>,
 {

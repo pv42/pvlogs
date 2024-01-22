@@ -10,7 +10,7 @@ use gloo_utils::document;
 use indexed_db_futures::IdbDatabase;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
-use yew::html::{Scope, IntoPropValue};
+use yew::html::{IntoPropValue, Scope};
 use yew::prelude::*;
 use yew_bootstrap::component::Button;
 
@@ -19,7 +19,7 @@ use gloo_file::File;
 use crate::builds::BuildGuesser;
 use crate::components::check_box::CheckBox;
 use crate::indexed_db_binding;
-use crate::short_log_data::{ShortLogData, ShortLogPlayer, ShortLogInfo};
+use crate::short_log_data::{ShortLogData, ShortLogInfo, ShortLogPlayer};
 use crate::views::import_view::GetEIError::{DPSReportError, GlooNetError, SerdeError};
 use crate::views::import_view::ImportState::Initial;
 use elite_insight_json::dps_report_api::DPSReportUploads;
@@ -53,7 +53,7 @@ pub enum ImportViewMessage {
     ImportProgress(ImportProgressDetail),
     ImportDone(ImportDoneDetail),
     ImportErrorMessage(String),
-    ExportDataMessage(HashMap<String, ShortLogData>)
+    ExportDataMessage(HashMap<String, ShortLogData>),
 }
 
 #[derive(PartialEq)]
@@ -293,14 +293,12 @@ impl Component for ImportView {
             let link = link5.clone();
             link.send_message(ImportViewMessage::ImportStart);
             let file_input = document().get_element_by_id("fileimportdb").unwrap();
-            let file_input = file_input
-               .dyn_into::<web_sys::HtmlInputElement>()
-               .unwrap();
+            let file_input = file_input.dyn_into::<web_sys::HtmlInputElement>().unwrap();
             let file = file_input.files().unwrap().get(0).unwrap();
             wasm_bindgen_futures::spawn_local(async move {
                 let file_ws = web_sys::File::from(file);
-                let file_gloo = gloo_file::File::from(file_ws); 
-                let string =  gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
+                let file_gloo = gloo_file::File::from(file_ws);
+                let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
                 let logs: HashMap<String, ShortLogData> = serde_json::from_str(&string).unwrap();
                 let indexed_db = indexed_db_binding::load_indexed_db().await;
                 let total = logs.len() as u32;
@@ -313,7 +311,8 @@ impl Component for ImportView {
                         processed_logs: processed,
                         imported_logs: imported,
                     }));
-                    if !(indexed_db_binding::has_log_data(&indexed_db, &log_url).await) || reprocess {
+                    if !(indexed_db_binding::has_log_data(&indexed_db, &log_url).await) || reprocess
+                    {
                         indexed_db_binding::add_log_data(&indexed_db, &log_url, &data);
                         imported += 1;
                     }
@@ -323,14 +322,14 @@ impl Component for ImportView {
                     total_logs: total,
                     imported_logs: imported,
                 }));
-        });});
+            });
+        });
         let export_callback = Callback::from(move |_| {
             let link = link6.clone();
             link.send_future(async {
                 let db = indexed_db_binding::load_indexed_db().await;
                 let data = indexed_db_binding::get_all_data(&db).await.unwrap();
                 ImportViewMessage::ExportDataMessage(data)
-                
             });
         });
         let hot_callback = Callback::from(move |(v, id): (bool, String)| {
@@ -371,7 +370,7 @@ impl Component for ImportView {
                 } else {
                     {"Coming soon ... "}
                 }
-                
+
             </div>
             </div>
             <div class="col-6">
@@ -555,8 +554,9 @@ impl Display for GetEIError {
 
 async fn get_ei_data(dps_report_url: &str) -> Result<EliteInsightData, GetEIError> {
     let mut url;
-    if cfg!(debug_assertions) { // use local server for debugging
-        url= "/logs/getJson/".to_owned();
+    if cfg!(debug_assertions) {
+        // use local server for debugging
+        url = "/logs/getJson/".to_owned();
         url.push_str(&dps_report_url[19..]);
     } else {
         url = "https://dps.report/getJson?permalink=".to_owned();

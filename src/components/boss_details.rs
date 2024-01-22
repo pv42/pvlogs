@@ -483,6 +483,7 @@ impl Component for BossDetails {
                     })
                 }),
                 alignment: TableColAlignment::AlignEnd,
+                width: Some(48),
                 ..Default::default()
             }),
             Box::new(TableHeaderEntry {
@@ -564,7 +565,7 @@ impl Component for BossDetails {
                                 < 30.
                     })
                 }),
-                width: Some(88),
+                width: Some(128),
                 cmp_fn: Box::new(|_, _| Ordering::Equal),
                 is_sortable: false,
                 alignment: TableColAlignment::AlignStart,
@@ -660,6 +661,7 @@ impl Component for BossDetails {
                 ("RDEF", "RDEF.8513"),
                 ("Risaya", "RisayaKinan.9876"),
                 ("Stubby", "Bobby.5261"),
+                ("oingo", "oingo boingo.7095"),
                 //("flare", ""),
             ];
             for (name, acc) in players_with_colun {
@@ -711,10 +713,9 @@ impl Component for BossDetails {
                 }));
             }
         }
-        let on_toggle_more_cols =  {
-            Callback::from(
-            move |e: Event| {
-                log!(e); 
+        let on_toggle_more_cols = {
+            Callback::from(move |e: Event| {
+                log!(e);
                 //self.show_more_columns = true;
             })
         };
@@ -823,10 +824,9 @@ struct HealerCountInfoProps {
 fn avg_and_std(data: &Vec<i64>) -> (f64, f64) {
     let len_f64 = data.len() as f64;
     let avg = data.iter().fold(0, |sum, item| sum + item) as f64 / len_f64;
-    let variance = data
-        .iter()
-        .fold(0.0, |sq_sum, item| sq_sum + (avg - (*item as f64)).powf(2.0))
-        / len_f64;
+    let variance = data.iter().fold(0.0, |sq_sum, item| {
+        sq_sum + (avg - (*item as f64)).powf(2.0)
+    }) / len_f64;
     return (avg, variance.sqrt());
 }
 
