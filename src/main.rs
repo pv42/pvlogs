@@ -30,6 +30,7 @@ use elite_insight_json::log_manager::{LMEncounter, LMEncounterResult, LogManager
 mod builds;
 mod components;
 mod indexed_db_binding;
+mod short_log_data;
 mod views;
 mod yew_main;
 //mod dhuum_stats;

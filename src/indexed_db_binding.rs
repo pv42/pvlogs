@@ -1,9 +1,7 @@
-use chrono::NaiveDate;
 use gloo_console::log;
 use gloo_utils;
-use web_sys::console::log;
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::HashMap;
 use std::future::IntoFuture;
 use std::hash::Hash;
 
@@ -142,11 +140,11 @@ pub async fn get_logs_filtered_grouped<T, U, G>(
     db: &IdbDatabase,
     filter: fn(&T) -> bool,
     transformer: fn(String, T) -> U,
-    group_fn: fn(&T) -> G, 
+    group_fn: fn(&T) -> G,
 ) -> Option<HashMap<G, Vec<U>>>
 where
     T: for<'a> serde::Deserialize<'a>,
-    G: Eq + Hash
+    G: Eq + Hash,
 {
     let transaction = db
         .transaction_on_one_with_mode(STORE_NAME, Readonly)

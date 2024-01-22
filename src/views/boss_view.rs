@@ -16,12 +16,12 @@ use elite_insight_json::gw2_data;
 use elite_insight_json::gw2_data::GW2Encounter;
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct BossViewProps {
-    pub(crate) boss_id: Option<String>,
+pub struct BossViewProps {
+    pub boss_id: Option<String>,
 }
 
 #[function_component(BossView)]
-pub(crate) fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
+pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
     let selected_boss = use_state(|| match boss_id {
         None => None,
         Some(boss_id) => gw2_data::get_encounters()
@@ -134,6 +134,15 @@ pub(crate) fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
                 date_after: NaiveDate::from_ymd(2022, 2, 28),
+                date_before: NaiveDate::from_ymd(2023, 8, 21),
+            });
+        })
+    };
+    let set_date_soto = {
+        let date_filters = date_filters.clone();
+        Callback::from(move |_: _| {
+            date_filters.set(LogDateFilter {
+                date_after: NaiveDate::from_ymd(2023, 8, 22),
                 date_before: NaiveDate::from_ymd(2100, 12, 31),
             });
         })
@@ -203,6 +212,7 @@ pub(crate) fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
                         <ButtonGroup>
                         <Button text="POF" onclick={set_date_pof} outline={true} size={ButtonSize::Small}></Button>
                         <Button text="EOD" onclick={set_date_eod} outline={true} size={ButtonSize::Small}></Button>
+                        <Button text="Soto" onclick={set_date_soto} outline={true} size={ButtonSize::Small}></Button>
                         </ButtonGroup>
                         <Button text="All" onclick={set_date_all} outline={true} size={ButtonSize::Small}></Button>
                     </div>
@@ -275,16 +285,16 @@ fn boss_details_loading(BossDetailsLoadingProps { log_counts }: &BossDetailsLoad
 }
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct BossesProps {
-    pub(crate) bosses: Vec<GW2Encounter>,
-    pub(crate) current_boss: UseStateHandle<Option<GW2Encounter>>,
-    pub(crate) on_click: Callback<GW2Encounter>,
+pub struct BossesProps {
+    pub bosses: Vec<GW2Encounter>,
+    pub current_boss: UseStateHandle<Option<GW2Encounter>>,
+    pub on_click: Callback<GW2Encounter>,
     #[prop_or_default]
-    pub(crate) push_path: bool,
+    pub push_path: bool,
 }
 
 #[function_component(BossesNav)]
-pub(crate) fn bosses_nav(
+pub fn bosses_nav(
     BossesProps {
         bosses,
         on_click,
@@ -327,16 +337,16 @@ pub(crate) fn bosses_nav(
 }
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct BossesProps2 {
-    pub(crate) bosses: Vec<GW2Encounter>,
-    pub(crate) current_boss: Option<GW2Encounter>,
-    pub(crate) on_click: Callback<GW2Encounter>,
+pub struct BossesProps2 {
+    pub bosses: Vec<GW2Encounter>,
+    pub current_boss: Option<GW2Encounter>,
+    pub on_click: Callback<GW2Encounter>,
     #[prop_or_default]
-    pub(crate) push_path: bool,
+    pub push_path: bool,
 }
 
 #[function_component(BossesNav2)]
-pub(crate) fn bosses_nav2(
+pub fn bosses_nav2(
     BossesProps2 {
         bosses,
         on_click,
@@ -356,7 +366,6 @@ pub(crate) fn bosses_nav2(
                 let push_path = push_path.clone();
                 Callback::from(move |_: _| {
                     let nav = navigator.clone();
-                    let name_obj = JsValue::from(boss.name.clone());
                     if push_path {
                         nav.push(&Route::Boss {
                             boss_id: boss.name_id.clone(),

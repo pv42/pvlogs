@@ -8,7 +8,7 @@ enum SortOrder {
     Descending,
 }
 
-pub(crate) enum TableColAlignment {
+pub enum TableColAlignment {
     AlignStart,
     AlignCenter,
     AlignEnd,
@@ -24,23 +24,23 @@ impl TableColAlignment {
     }
 }
 
-pub(crate) struct TableHeaderEntry<T> {
-    pub(crate) name: String,
-    pub(crate) content: fn(&T) -> Html,
-    pub(crate) cmp_fn: fn(&T, &T) -> Ordering,
-    pub(crate) width: Option<u32>,
-    pub(crate) is_sortable: bool,
-    pub(crate) bg_color: Option<fn(&T) -> String>,
-    pub(crate) alignment: TableColAlignment,
-    pub(crate) class: Option<String>,
+pub struct TableHeaderEntry<T> {
+    pub name: String,
+    pub content: Box<dyn Fn(&T) -> Html>,
+    pub cmp_fn: Box<dyn Fn(&T, &T) -> Ordering>,
+    pub is_sortable: bool,
+    pub width: Option<u32>,
+    pub bg_color: Option<Box<dyn Fn(&T) -> String>>,
+    pub alignment: TableColAlignment,
+    pub class: Option<String>,
 }
 
 impl<T> Default for TableHeaderEntry<T> {
     fn default() -> Self {
         Self {
             name: Default::default(),
-            content: |_input| html!("missing content"),
-            cmp_fn: |_, _| Ordering::Equal,
+            content: Box::new(|_input| html!("missing content")),
+            cmp_fn: Box::new(|_, _| Ordering::Equal),
             width: None,
             is_sortable: false,
             bg_color: None,
@@ -53,12 +53,12 @@ impl<T> Default for TableHeaderEntry<T> {
 impl<T> TableHeaderEntry<T> {
     pub fn sortable(
         name: String,
-        content: fn(&T) -> Html,
-        cmp_fn: fn(&T, &T) -> Ordering,
+        content: Box<dyn Fn(&T) -> Html>,
+        cmp_fn: Box<dyn Fn(&T, &T) -> Ordering>,
     ) -> TableHeaderEntry<T> {
         TableHeaderEntry {
             name,
-            content,
+            content: content,
             cmp_fn,
             width: None,
             is_sortable: true,
@@ -69,13 +69,13 @@ impl<T> TableHeaderEntry<T> {
     }
     pub fn sortable_w(
         name: String,
-        content: fn(&T) -> Html,
-        cmp_fn: fn(&T, &T) -> Ordering,
+        content: Box<dyn Fn(&T) -> Html>,
+        cmp_fn: Box<dyn Fn(&T, &T) -> Ordering>,
         width: u32,
     ) -> TableHeaderEntry<T> {
         TableHeaderEntry {
             name,
-            content,
+            content: content,
             cmp_fn,
             width: Some(width),
             is_sortable: true,
@@ -87,16 +87,16 @@ impl<T> TableHeaderEntry<T> {
 }
 
 #[derive(Debug)]
-pub(crate) struct TableV2Message {
+pub struct TableV2Message {
     sort_index: usize,
     sort_order: SortOrder,
 }
 
 #[derive(Properties)]
-pub(crate) struct TableV2Props<T> {
-    pub(crate) columns: Vec<Box<TableHeaderEntry<T>>>,
-    pub(crate) table_id: String,
-    pub(crate) data: Vec<T>,
+pub struct TableV2Props<T> {
+    pub columns: Vec<Box<TableHeaderEntry<T>>>,
+    pub table_id: String,
+    pub data: Vec<T>,
 }
 
 impl<T> PartialEq for TableV2Props<T> {
@@ -105,7 +105,7 @@ impl<T> PartialEq for TableV2Props<T> {
     }
 }
 
-pub(crate) struct TableV2<T: Clone> {
+pub struct TableV2<T: Clone> {
     current_sort_index: usize,
     current_sort_order: SortOrder,
     phantom: PhantomData<T>,
@@ -153,7 +153,7 @@ impl<T: 'static + Clone> Component for TableV2<T> {
             let set_sort_index = set_sort_index.clone();
             let style = match column_data.width {
                 None => { "".to_string() }
-                Some(width) => { format!("width:{}px", width) }
+                Some(width) => { format!("width:{width}px;min-width:{width}px") }
             };
             let aria_sort;
             if self.current_sort_index == index {
@@ -176,7 +176,7 @@ impl<T: 'static + Clone> Component for TableV2<T> {
         });
         let mut data_sorted = data.clone();
         if self.current_sort_order == SortOrder::Ascending {
-            data_sorted.sort_by(columns.get(self.current_sort_index).unwrap().cmp_fn);
+            data_sorted.sort_by(&columns.get(self.current_sort_index).unwrap().cmp_fn);
         } else {
             data_sorted.sort_by(|a, b| {
                 (columns.get(self.current_sort_index).unwrap().cmp_fn)(a, b).reverse()
@@ -190,11 +190,23 @@ impl<T: 'static + Clone> Component for TableV2<T> {
                     None => col_def.alignment.as_class(),
                     Some(cls) => format!("{} {cls}", col_def.alignment.as_class()),
                 };
-                match col_def.bg_color {
-                    Some(bg_color) => html! {
-                    <td class={class} style={format!("background:{}", bg_color(&row_data))}>
-                        {(col_def.content)(&row_data)}
-                    </td>},
+                match &col_def.bg_color {
+                    Some(bg_color) => {
+                        let color = bg_color(&row_data);
+                        if color == "" {
+                            html! {
+                                <td class={class}>
+                                    {(col_def.content)(&row_data)}
+                                </td>
+                            }
+                        } else {
+                            html! {
+                                <td class={class} style={format!("background:{color}", )}>
+                                    {(col_def.content)(&row_data)}
+                                </td>
+                            }
+                        }
+                    }
                     None => html! {
                     <td class={class}>
                         {(col_def.content)(&row_data)}

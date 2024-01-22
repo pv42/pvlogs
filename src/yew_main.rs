@@ -11,7 +11,7 @@ use crate::views::import_view::ImportView;
 use crate::views::timeline::Timeline;
 
 #[derive(Clone, Routable, PartialEq)]
-pub(crate) enum Route {
+pub enum Route {
     #[at("/")]
     Home,
     #[at("/boss/:boss_id")]

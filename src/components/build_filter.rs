@@ -3,10 +3,10 @@ use wasm_bindgen::JsCast;
 use yew::{function_component, html, use_state, Callback, Html, Properties};
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct BuildFilterProps {}
+pub struct BuildFilterProps {}
 
 #[function_component(BuildFilter)]
-pub(crate) fn build_filter(/*BuildFilterProps {}: &BuildFilterProps*/) -> Html {
+pub fn build_filter(/*BuildFilterProps {}: &BuildFilterProps*/) -> Html {
     let available_build_names = vec![
         "Condi Holo".to_string(),
         "Power Holo".to_string(),

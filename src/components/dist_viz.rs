@@ -68,7 +68,7 @@ pub fn dist_viz(
 
 #[derive(Properties, PartialEq, Clone)]
 pub struct DistVizProps {
-    pub(crate) data: Vec<i32>,
-    pub(crate) class_name: String,
-    pub(crate) global_max_value: i32,
+    pub data: Vec<i32>,
+    pub class_name: String,
+    pub global_max_value: i32,
 }

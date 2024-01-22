@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
-use chrono::{NaiveDate, Datelike};
+use chrono::{Datelike, NaiveDate};
 use elite_insight_json::gw2_data;
 use yew::prelude::*;
 use yew_bootstrap::component::Spinner;
 use yew_bootstrap::util::Color as BTSColor;
 
-use crate::components::boss_details::{ShortLogData, ShortLogInfo};
 use crate::indexed_db_binding;
+use crate::short_log_data::{ShortLogData, ShortLogInfo};
 
 pub struct TimelineMessage {
-    logs: HashMap<NaiveDate,Vec<ShortLogInfo>>,
+    logs: HashMap<NaiveDate, Vec<ShortLogInfo>>,
 }
 
 #[derive(Properties, PartialEq)]
@@ -21,7 +21,10 @@ pub struct Timeline {
     logs: Vec<(NaiveDate, Vec<ShortLogInfo>)>,
 }
 
-const WING_COLORS: [& 'static str; 14] = ["black", "#DE5B49" , "#E37B40", "#F0CA4D", "#347F1F", "#41a7b0", "#2A42A9", "#4F0080", "#42f7ff", "#55a10a", "#d3a047", "gray", "gray", "gray"];
+const WING_COLORS: [&'static str; 14] = [
+    "black", "#DE5B49", "#E37B40", "#F0CA4D", "#347F1F", "#41a7b0", "#2A42A9", "#4F0080",
+    "#42f7ff", "#55a10a", "#d3a047", "gray", "gray", "gray",
+];
 
 impl Component for Timeline {
     type Message = TimelineMessage;
@@ -39,7 +42,7 @@ impl Component for Timeline {
         }
         self.logs.sort_by(|(date1, _), (date2, _)| date2.cmp(date1));
         self.is_loading = false;
-        
+
         true
     }
     fn view(&self, ctx: &Context<Self>) -> Html {
@@ -85,9 +88,9 @@ impl Component for Timeline {
                         </span>
                         { for logs_html}
                     </div>
-                }    
+                }
             });
-            html!{
+            html! {
                 <div class="overflow-auto">
                     <div class="container mt-2">
                 { for days }
@@ -104,13 +107,17 @@ impl Component for Timeline {
                     &indexed_db,
                     |log: &ShortLogData| {
                         let log_date = log.date();
-                        log_date.year() >= 2023 && gw2_data::get_encounter_by_id(&log.boss_id).map(|log| log.wing).unwrap_or(11) <= 10
+                        log_date.year() >= 2023
+                            && gw2_data::get_encounter_by_id(&log.boss_id)
+                                .map(|log| log.wing)
+                                .unwrap_or(11)
+                                <= 10
                     },
                     |log_id, data| ShortLogInfo {
                         url: format!("https://dps.report/{}", log_id),
                         data,
                     },
-                    |log| log.date()
+                    |log| log.date(),
                 )
                 .await;
                 TimelineMessage {

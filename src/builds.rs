@@ -16,7 +16,7 @@ use elite_insight_json::ei_dto::ei_player::EIPlayer;
 use elite_insight_json::gw2_data::GW2SkillID::{AlacrityBuff, QuicknessBuff};
 
 #[derive(Clone, PartialEq, Deserialize, Serialize, Hash, Debug, PartialOrd)]
-pub(crate) enum DamageType {
+pub enum DamageType {
     Any,
     Condi,
     Power,
@@ -29,15 +29,15 @@ impl fmt::Display for DamageType {
 }
 
 #[derive(Clone, PartialEq, Deserialize, Serialize)]
-pub(crate) struct PlayerBuildData {
-    pub(crate) name: String,
-    pub(crate) profession: String,
-    pub(crate) alac: bool,
-    pub(crate) quick: bool,
-    pub(crate) heal: bool,
-    pub(crate) damage_type: DamageType,
-    pub(crate) weapons: Vec<EIWeaponType>,
-    pub(crate) hash: u64,
+pub struct PlayerBuildData {
+    pub name: String,
+    pub profession: String,
+    pub alac: bool,
+    pub quick: bool,
+    pub heal: bool,
+    pub damage_type: DamageType,
+    pub weapons: Vec<EIWeaponType>,
+    pub hash: u64,
 }
 
 impl PlayerBuildData {
@@ -106,13 +106,13 @@ impl PlayerBuildData {
 }
 
 #[derive(Clone)]
-pub(crate) struct BuildGuesser {
+pub struct BuildGuesser {
     builds: Vec<PlayerBuildData>,
     fallback_build: PlayerBuildData,
 }
 
 impl BuildGuesser {
-    pub(crate) fn new() -> BuildGuesser {
+    pub fn new() -> BuildGuesser {
         let builds = vec![
             PlayerBuildData::new_heal("Heal Druid", "Druid", true, false),
             PlayerBuildData::new_heal("Pre Alac Heal Druid", "Druid", false, false),
@@ -354,7 +354,7 @@ impl BuildGuesser {
         }
     }
 
-    pub(crate) fn guess_build(&self, ei_player: &EIPlayer) -> PlayerBuildData {
+    pub fn guess_build(&self, ei_player: &EIPlayer) -> PlayerBuildData {
         let is_quick = ei_player.get_squad_buff_generation_total(QuicknessBuff as i64) > 15.0;
         let is_alac = ei_player.get_squad_buff_generation_total(AlacrityBuff as i64) > 15.0;
         let is_heal = ei_player.healing_rank() >= 5;
@@ -403,13 +403,13 @@ impl BuildGuesser {
         };
     }
 
-    pub(crate) fn get_builds(&self) -> Vec<PlayerBuildData> {
+    pub fn get_builds(&self) -> Vec<PlayerBuildData> {
         let mut builds = self.builds.clone();
         builds.push(self.fallback_build.clone());
         return builds;
     }
 
-    pub(crate) fn get_by_hash(&self, build_hash: u64) -> Option<PlayerBuildData> {
+    pub fn get_by_hash(&self, build_hash: u64) -> Option<PlayerBuildData> {
         for build in &self.builds {
             if build.hash == build_hash {
                 return Some(build.clone());

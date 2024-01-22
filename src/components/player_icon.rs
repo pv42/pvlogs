@@ -1,15 +1,14 @@
-use crate::builds::PlayerBuildData;
-use crate::components::boss_details::ShortLogPlayer;
+use crate::{builds::PlayerBuildData, short_log_data::ShortLogPlayer};
 use yew::{classes, function_component, html, Html, Properties};
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct PlayerIconProps {
-    pub(crate) player: ShortLogPlayer,
-    pub(crate) player_build: PlayerBuildData,
+pub struct PlayerIconProps {
+    pub player: ShortLogPlayer,
+    pub player_build: PlayerBuildData,
 }
 
 #[function_component(PlayerIcon)]
-pub(crate) fn player_icon(
+pub fn player_icon(
     PlayerIconProps {
         player_build,
         player,

@@ -13,9 +13,9 @@ use yew::prelude::*;
 use yew_bootstrap::component::Button;
 
 use crate::builds::BuildGuesser;
-use crate::components::boss_details::{ShortLogData, ShortLogPlayer};
 use crate::components::check_box::CheckBox;
 use crate::indexed_db_binding;
+use crate::short_log_data::{ShortLogData, ShortLogPlayer};
 use crate::views::import_view::GetEIError::{DPSReportError, GlooNetError, SerdeError};
 use crate::views::import_view::ImportState::Initial;
 use elite_insight_json::dps_report_api::DPSReportUploads;
@@ -24,7 +24,7 @@ use elite_insight_json::ei_dto::ei_player::EIPlayer;
 use elite_insight_json::gw2_data::{DamageModID, GW2SkillID};
 use elite_insight_json::log_manager::{LMEncounter, LMEncounterResult, LogManagerCache};
 
-pub(crate) struct ImportView {
+pub struct ImportView {
     total_logs: u32,
     processed_logs: u32,
     imported_logs: u32,
@@ -33,18 +33,18 @@ pub(crate) struct ImportView {
     import_error_text: String,
 }
 
-pub(crate) struct ImportProgressDetail {
+pub struct ImportProgressDetail {
     total_logs: u32,
     processed_logs: u32,
     imported_logs: u32,
 }
 
-pub(crate) struct ImportDoneDetail {
+pub struct ImportDoneDetail {
     total_logs: u32,
     imported_logs: u32,
 }
 
-pub(crate) enum ImportViewMessage {
+pub enum ImportViewMessage {
     ImportStart,
     ImportProgress(ImportProgressDetail),
     ImportDone(ImportDoneDetail),
@@ -52,14 +52,14 @@ pub(crate) enum ImportViewMessage {
 }
 
 #[derive(PartialEq)]
-pub(crate) enum ImportState {
+pub enum ImportState {
     Initial,
     Importing,
     Imported,
 }
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct ImportViewProps {
+pub struct ImportViewProps {
     // reprocess bools
     #[prop_or_default]
     hotrp: bool,

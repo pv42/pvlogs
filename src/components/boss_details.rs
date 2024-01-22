@@ -1,8 +1,9 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::fmt::format;
 use std::ops::Deref;
 
-use chrono::{Date, DateTime, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use gloo_console::log;
 use gloo_storage::{LocalStorage, Storage};
 use num_traits::Pow;
@@ -18,148 +19,67 @@ use crate::components::build_table::BuildTable;
 use crate::components::player_icon::PlayerIcon;
 use crate::components::table_v2::{TableColAlignment, TableHeaderEntry, TableV2};
 use crate::indexed_db_binding;
+use crate::short_log_data::{ShortLogData, ShortLogInfo, ShortLogPlayer};
 use elite_insight_json::gw2_data;
 use elite_insight_json::gw2_data::{DamageModID, GW2Encounter, GW2SkillID};
 use elite_insight_json::log_manager::LMEncounter;
 
-#[derive(Clone, PartialEq, Deserialize, Serialize)]
-pub(crate) struct ShortLogPlayer {
-    pub(crate) target_cc: f64,
-    pub(crate) target_dps: i32,
-    pub(crate) build_hash: u64,
-    pub(crate) buff_uptime: HashMap<i32, f64>,
-    pub(crate) group_buff_generation: HashMap<i32, f64>,
-    pub(crate) off_group_buff_generation: HashMap<i32, f64>,
-    pub(crate) sub_group: i32,
-    pub(crate) name: String,
-    pub(crate) roles: Option<Vec<String>>,
-}
-
-#[derive(Clone, Deserialize, Serialize, PartialEq)]
-pub(crate) struct ShortLogData {
-    pub(crate) duration: i64,
-    pub(crate) is_cm: bool,
-    pub(crate) start_time: i64,
-    pub(crate) boss_id: String,
-    pub(crate) players: Vec<ShortLogPlayer>,
-}
-
-impl ShortLogData {
-    pub(crate) fn date(&self) -> NaiveDate {
-        DateTime::<Utc>::from_utc(
-            NaiveDateTime::from_timestamp_opt(self.start_time / 1000, 0).unwrap(),
-            Utc,
-        )
-        .date_naive()
-    }
-
-    fn get_group_uptime(&self, skill_id: i32, sub_group: i32) -> f64 {
-        let mut sum = 0.0;
-        let mut count = 0;
-        for player in &self.players {
-            if player.sub_group == sub_group {
-                count += 1;
-                sum += player.buff_uptime.get(&skill_id).unwrap_or(&0.0);
-            }
-        }
-        return sum / count as f64;
-    }
-    pub(crate) fn get_sub_uptimes(&self, skill_id: i32) -> Vec<(i32, f64)> {
-        let mut data = HashMap::<i32, (i32, f64)>::new();
-        for player in &self.players {
-            let uptime = player.buff_uptime.get(&skill_id).unwrap_or(&0.0);
-            data.entry(player.sub_group)
-                .and_modify(|(count, sum)| {
-                    *count += 1;
-                    *sum += uptime
-                })
-                .or_insert((1, *uptime));
-        }
-        data.into_iter()
-            .map(|(sub, (count, sum))| (sub, sum / count as f64))
-            .collect::<Vec<_>>()
-    }
-
-    pub(crate) fn get_squad_uptime(&self, skill_id: i32) -> f64 {
-        let mut sum = 0.0;
-        let mut count = 0;
-        for player in &self.players {
-            // todo if player.build.name != "NPC" {
-            count += 1;
-            sum += player.buff_uptime.get(&skill_id).unwrap();
-            //}
-        }
-        return sum / count as f64;
-    }
-}
-
 #[derive(Clone, Deserialize, Serialize)]
-pub(crate) struct ShortLogInfo {
-    pub(crate) url: String,
-    pub(crate) data: ShortLogData,
-}
-
-impl PartialEq for ShortLogInfo {
-    fn eq(&self, other: &Self) -> bool {
-        self.url == other.url
-    }
-}
-
-#[derive(Clone, Deserialize, Serialize)]
-pub(crate) struct BossLogUrlsData {
+pub struct BossLogUrlsData {
     encounter_name: String,
     failed_log_urls: Vec<String>,
     successful_log_urls: Vec<String>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
-pub(crate) struct BossLogsData {
+pub struct BossLogsData {
     encounter_name: String,
     failed_logs: Vec<ShortLogInfo>,
     successful_logs: Vec<ShortLogInfo>,
 }
 
 #[derive(Clone)]
-pub(crate) struct BossDetails {
+pub struct BossDetails {
     is_loading_details: bool,
     loaded_logs: BossLogsData,
     displayed_boss: Option<LMEncounter>,
     boss_in_loading: Option<LMEncounter>,
     build_guesser: BuildGuesser,
+    show_more_columns: bool,
 }
 
-pub(crate) enum BossDetailMessage {
+pub enum BossDetailMessage {
     RequestBossDisplayMsg(LMEncounter),
     LoadLogsMsg,
     BossLogsLoadedMsg(BossLogsData),
 }
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct LogCountData {
-    pub(crate) logs_total: u32,
-    pub(crate) logs_processed: u32,
-    pub(crate) logs_loaded: u32,
+pub struct LogCountData {
+    pub logs_total: u32,
+    pub logs_processed: u32,
+    pub logs_loaded: u32,
 }
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct BossDetailsProps {
-    pub(crate) boss: GW2Encounter,
-    pub(crate) log_counts: UseStateHandle<LogCountData>,
-    pub(crate) date_filter: UseStateHandle<LogDateFilter>,
-    pub(crate) mode_filter: UseStateHandle<LogModeFilter>,
+pub struct BossDetailsProps {
+    pub boss: GW2Encounter,
+    pub log_counts: UseStateHandle<LogCountData>,
+    pub date_filter: UseStateHandle<LogDateFilter>,
+    pub mode_filter: UseStateHandle<LogModeFilter>,
 }
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct LogDateFilter {
-    pub(crate) date_after: NaiveDate,
-    pub(crate) date_before: NaiveDate,
+pub struct LogDateFilter {
+    pub date_after: NaiveDate,
+    pub date_before: NaiveDate,
 }
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct LogModeFilter {
-    pub(crate) allow_cm: bool,
-    pub(crate) allow_nm: bool,
-    pub(crate) allow_emboldened: bool,
+pub struct LogModeFilter {
+    pub allow_cm: bool,
+    pub allow_nm: bool,
+    pub allow_emboldened: bool,
 }
 
 struct Color {
@@ -181,7 +101,7 @@ impl Color {
     }
 }
 
-pub(crate) fn get_color_from_gradient(
+pub fn get_color_from_gradient(
     value: f64,
     red_value: f64,
     yellow_value: f64,
@@ -244,7 +164,7 @@ struct LocalStorageBuilds {
     version: u32,
 }
 
-pub(crate) fn gen_player_build_icons(
+pub fn gen_player_build_icons(
     row: &ShortLogInfo,
     build_guesser: &BuildGuesser,
     filter_fn: fn(&ShortLogPlayer) -> bool,
@@ -269,7 +189,7 @@ pub(crate) fn gen_player_build_icons(
     html! { for icons }
 }
 
-pub(crate) fn get_boon_entry(
+pub fn get_boon_entry(
     row: &ShortLogInfo,
     skill_id: i32,
     cv_r: f64,
@@ -330,6 +250,7 @@ impl Component for BossDetails {
                 failed_logs: vec![],
                 successful_logs: vec![],
             },
+            show_more_columns: true,
             displayed_boss: None,
             boss_in_loading: None,
             build_guesser,
@@ -524,6 +445,273 @@ impl Component for BossDetails {
             .collect();
         // let build_guesser = self.build_guesser.clone();
         // TODO use single build guesser instance
+        let mut successful_logs_colums = vec![
+            Box::new(TableHeaderEntry::sortable_w(
+                "Date".to_string(),
+                Box::new(|row: &ShortLogInfoProp| {
+                    let date: DateTime<Utc> = DateTime::from_utc(
+                        NaiveDateTime::from_timestamp(row.data.start_time / 1000, 0),
+                        Utc,
+                    );
+                    html! {date.format("%d.%m.%Y")}
+                }),
+                Box::new(|a, b| a.data.start_time.cmp(&b.data.start_time)),
+                100,
+            )),
+            Box::new(TableHeaderEntry::sortable_w(
+                "Duration".to_string(),
+                Box::new(|row| {
+                    let mins = row.data.duration / (60 * 1000);
+                    let secs = (row.data.duration as f64 / (1000.0)) % 60.0;
+                    html! { format!("{:02}:{:0>5.2}", mins, secs)}
+                }),
+                Box::new(|a, b| a.data.duration.cmp(&b.data.duration)),
+                80,
+            )),
+            Box::new(TableHeaderEntry {
+                name: "Alac".to_string(),
+                content: Box::new(|row| {
+                    gen_player_build_icons(row, &BuildGuesser::new(), |player| {
+                        player
+                            .group_buff_generation
+                            .get(&(GW2SkillID::AlacrityBuff as i32))
+                            .unwrap()
+                            + player
+                                .off_group_buff_generation
+                                .get(&(GW2SkillID::AlacrityBuff as i32))
+                                .unwrap()
+                            >= 30.
+                    })
+                }),
+                alignment: TableColAlignment::AlignEnd,
+                ..Default::default()
+            }),
+            Box::new(TableHeaderEntry {
+                name: "A%".to_string(),
+                content: Box::new(|row| {
+                    get_boon_entry(row, GW2SkillID::AlacrityBuff as i32, 50.0, 77.0, 98.0, true)
+                }),
+                cmp_fn: Box::new(|a, b| {
+                    a.data
+                        .get_squad_uptime(GW2SkillID::AlacrityBuff as i32)
+                        .total_cmp(&b.data.get_squad_uptime(GW2SkillID::AlacrityBuff as i32))
+                }),
+                is_sortable: true,
+                class: Some("boon-grid-td".to_owned()),
+                width: Some(89),
+                ..Default::default()
+            }),
+            Box::new(TableHeaderEntry {
+                name: "Quick".to_string(),
+                content: Box::new(|row| {
+                    gen_player_build_icons(row, &BuildGuesser::new(), |player| {
+                        player
+                            .group_buff_generation
+                            .get(&(GW2SkillID::QuicknessBuff as i32))
+                            .unwrap()
+                            + player
+                                .off_group_buff_generation
+                                .get(&(GW2SkillID::QuicknessBuff as i32))
+                                .unwrap()
+                            >= 30.
+                    })
+                }),
+                alignment: TableColAlignment::AlignEnd,
+                ..Default::default()
+            }),
+            Box::new(TableHeaderEntry {
+                name: "Q%".to_string(),
+                content: Box::new(|row| {
+                    get_boon_entry(
+                        row,
+                        GW2SkillID::QuicknessBuff as i32,
+                        50.0,
+                        77.0,
+                        98.0,
+                        true,
+                    )
+                }),
+                cmp_fn: Box::new(|a, b| {
+                    a.data
+                        .get_squad_uptime(GW2SkillID::QuicknessBuff as i32)
+                        .total_cmp(&b.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32))
+                }),
+                is_sortable: true,
+                width: Some(89),
+                class: Some("boon-grid-td".to_owned()),
+                ..Default::default()
+            }),
+            Box::new(TableHeaderEntry {
+                name: "Other".to_string(),
+                content: Box::new(|row| {
+                    gen_player_build_icons(row, &BuildGuesser::new(), |player| {
+                        player
+                            .group_buff_generation
+                            .get(&(GW2SkillID::QuicknessBuff as i32))
+                            .unwrap()
+                            + player
+                                .off_group_buff_generation
+                                .get(&(GW2SkillID::QuicknessBuff as i32))
+                                .unwrap()
+                            < 30.
+                            && player
+                                .group_buff_generation
+                                .get(&(GW2SkillID::AlacrityBuff as i32))
+                                .unwrap()
+                                + player
+                                    .off_group_buff_generation
+                                    .get(&(GW2SkillID::AlacrityBuff as i32))
+                                    .unwrap()
+                                < 30.
+                    })
+                }),
+                width: Some(88),
+                cmp_fn: Box::new(|_, _| Ordering::Equal),
+                is_sortable: false,
+                alignment: TableColAlignment::AlignStart,
+                ..Default::default()
+            }),
+            Box::new(TableHeaderEntry {
+                name: "Might".to_string(),
+                content: Box::new(|row| {
+                    get_boon_entry(row, GW2SkillID::MightBuff as i32, 13.0, 19.0, 24.5, false)
+                }),
+                cmp_fn: Box::new(|a, b| {
+                    a.data
+                        .get_squad_uptime(GW2SkillID::MightBuff as i32)
+                        .total_cmp(&b.data.get_squad_uptime(GW2SkillID::MightBuff as i32))
+                }),
+                is_sortable: true,
+                class: Some("boon-grid-td".to_owned()),
+                ..Default::default()
+            }),
+            Box::new(TableHeaderEntry {
+                name: "Prot".to_string(),
+                content: Box::new(|row| {
+                    html! { format!("{:.1}%", row.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32)) }
+                }),
+                cmp_fn: Box::new(|a, b| {
+                    a.data
+                        .get_squad_uptime(GW2SkillID::ProtectionBuff as i32)
+                        .total_cmp(&b.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32))
+                }),
+                is_sortable: true,
+                bg_color: Some(Box::new(|row| {
+                    let uptime = row.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32);
+                    get_color_from_gradient(uptime, 0.0, 55.0, 98.0)
+                })),
+                alignment: TableColAlignment::AlignStart,
+                ..Default::default()
+            }),
+            Box::new(TableHeaderEntry {
+                name: "Sc.".to_string(),
+                content: Box::new(|row| {
+                    html! { format!("{:.1}%", row.data.get_squad_uptime(DamageModID::Scholar as i32)) }
+                }),
+                cmp_fn: Box::new(|a, b| {
+                    a.data
+                        .get_squad_uptime(DamageModID::Scholar as i32)
+                        .total_cmp(&b.data.get_squad_uptime(DamageModID::Scholar as i32))
+                }),
+                is_sortable: true,
+                bg_color: Some(Box::new(|row| {
+                    let uptime = row.data.get_squad_uptime(DamageModID::Scholar as i32);
+                    get_color_from_gradient(uptime, 50.0, 77.0, 98.0)
+                })),
+                alignment: TableColAlignment::AlignStart,
+                ..Default::default()
+            }),
+            Box::new(TableHeaderEntry {
+                name: "#Healer".to_string(),
+                content: Box::new(|row| {
+                    let heal_count = row.data.players.iter().fold(0, |state, player| {
+                        let build = BuildGuesser::new().get_by_hash(player.build_hash);
+                        match build {
+                            None => state,
+                            Some(build) => {
+                                if build.heal {
+                                    1 + state
+                                } else {
+                                    state
+                                }
+                            }
+                        }
+                    });
+                    html! {heal_count}
+                }),
+                alignment: TableColAlignment::AlignStart,
+                ..Default::default()
+            }),
+            Box::new(TableHeaderEntry {
+                name: "Log".to_string(),
+                content: Box::new(
+                    |row| html! { <a href={row.url.clone()} target={"_blank"}>{"Link"}</a> },
+                ),
+                alignment: TableColAlignment::AlignStart,
+                ..Default::default()
+            }),
+        ];
+        if self.show_more_columns {
+            let players_with_colun = vec![
+                ("pv", "PVzweiundvierzig.7381"),
+                ("kerchu", "Kerchu.1906"),
+                ("ewayne", "Aegas.1069"),
+                ("Ent", "NotOverlyCheesy.9427"),
+                ("Ines", "CaptainBloodloss.5732"),
+                ("RDEF", "RDEF.8513"),
+                ("Risaya", "RisayaKinan.9876"),
+                ("Stubby", "Bobby.5261"),
+                //("flare", ""),
+            ];
+            for (name, acc) in players_with_colun {
+                successful_logs_colums.push(Box::new(TableHeaderEntry {
+                    name: format!("{name} boons"),
+                    content: Box::new(|log| {
+                        log.data.get_player(acc).map_or(
+                            Html::default(),
+                            |p| html! { format!("{:.0}%" ,p.combined_uptime_mqa()) },
+                        )
+                    }),
+                    cmp_fn: Box::new(|a, b| -> Ordering {
+                        let a_uptime = a
+                            .data
+                            .get_player(acc)
+                            .map(|p| p.combined_uptime_mqa())
+                            .unwrap_or(0.0);
+                        let b_uptime = b
+                            .data
+                            .get_player(acc)
+                            .map(|p| p.combined_uptime_mqa())
+                            .unwrap_or(0.0);
+                        a_uptime.partial_cmp(&b_uptime).unwrap_or(Ordering::Equal)
+                    }),
+                    is_sortable: true,
+                    bg_color: Some(Box::new(|row| {
+                        let uptime = row.data.get_player(acc).map(|p| p.combined_uptime_mqa());
+                        match uptime {
+                            Some(uptime) => get_color_from_gradient(uptime, 50.7, 76.7, 98.0),
+                            None => "".to_owned(),
+                        }
+                    })),
+                    ..Default::default()
+                }));
+                successful_logs_colums.push(Box::new(TableHeaderEntry {
+                    name: format!("{name} dps"),
+                    content: Box::new(|log| {
+                        log.data
+                            .get_player(acc)
+                            .map_or(Html::default(), |p| html! { p.target_dps })
+                    }),
+                    is_sortable: true,
+                    cmp_fn: Box::new(|a, b| -> Ordering {
+                        let a_dps = a.data.get_player(acc).map(|p| p.target_dps).unwrap_or(0);
+                        let b_dps = b.data.get_player(acc).map(|p| p.target_dps).unwrap_or(0);
+                        a_dps.cmp(&b_dps)
+                    }),
+                    ..Default::default()
+                }));
+            }
+        }
         html! {
             <div class="container">
                 <ul class="nav nav-tabs" role="tablist">
@@ -574,155 +762,9 @@ impl Component for BossDetails {
                             <Spinner style={BTSColor::Primary} class="ms-3"/>
                         </div>
                     } else {
-                        <TableV2<ShortLogInfoProp> table_id="succesful-attempts-tbl" columns={vec![
-                            Box::new(TableHeaderEntry::sortable_w(
-                                "Date".to_string(),
-                                |row: &ShortLogInfoProp| {
-                                    let date: DateTime<Utc> = DateTime::from_utc(NaiveDateTime::from_timestamp(row.data.start_time / 1000, 0), Utc);
-                                    html! {date.format("%d.%m.%Y")}
-                                },
-                                |a, b| a.data.start_time.cmp(&b.data.start_time),
-                                100
-                            )),
-                            Box::new(TableHeaderEntry::sortable_w(
-                                "Duration".to_string(),
-                                |row| {
-                                    let mins = row.data.duration / (60 * 1000);
-                                    let secs = (row.data.duration as f64 / (1000.0)) % 60.0;
-                                    html!{ format!("{:02}:{:0>5.2}", mins, secs)}
-                                },
-                                |a, b| a.data.duration.cmp(&b.data.duration),
-                                80,
-                            )),
-                            Box::new(TableHeaderEntry{
-                                name: "Alac".to_string(),
-                                content: |row| {
-                                    gen_player_build_icons(row, &BuildGuesser::new() ,|player|
-                                        player.group_buff_generation.get(&(GW2SkillID::AlacrityBuff as i32)).unwrap() +
-                                        player.off_group_buff_generation.get(&(GW2SkillID::AlacrityBuff as i32)).unwrap()
-                                            >= 30.
-                                    )
-                                },
-                                alignment: TableColAlignment::AlignEnd,
-                                ..Default::default()
-                            }),
-                            Box::new(TableHeaderEntry {
-                                name: "A%".to_string(),
-                                content: |row| {
-                                    get_boon_entry(row, GW2SkillID::AlacrityBuff as i32, 50.0, 77.0, 98.0, true)
-                                },
-                                cmp_fn: |a, b|
-                                    a.data.get_squad_uptime(GW2SkillID::AlacrityBuff as i32).total_cmp(
-                                    &b.data.get_squad_uptime(GW2SkillID::AlacrityBuff as i32)),
-                                is_sortable: true,
-                                class: Some("boon-grid-td".to_owned()),
-                                ..Default::default()
-                            }),
-                            Box::new(TableHeaderEntry {
-                                name: "Quick".to_string(),
-                                content: |row| {
-                                    gen_player_build_icons(row, &BuildGuesser::new() ,|player|
-                                        player.group_buff_generation.get(&(GW2SkillID::QuicknessBuff as i32)).unwrap() +
-                                        player.off_group_buff_generation.get(&(GW2SkillID::QuicknessBuff as i32)).unwrap()
-                                            >= 30.
-                                    )
-                                },
-                                alignment: TableColAlignment::AlignEnd,
-                                ..Default::default()
-                            }),
-                            Box::new(TableHeaderEntry {
-                                name: "Q%".to_string(),
-                                content: |row| {
-                                    get_boon_entry(row, GW2SkillID::QuicknessBuff as i32, 50.0, 77.0, 98.0, true)
-                                },
-                                cmp_fn: |a, b|
-                                    a.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32).total_cmp(
-                                    &b.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32)),
-                                is_sortable: true,
-                                class: Some("boon-grid-td".to_owned()),
-                                ..Default::default()
-                            }),
-                            Box::new(TableHeaderEntry {
-                                name: "Other".to_string(),
-                                content: |row| {
-                                    gen_player_build_icons(row, &BuildGuesser::new() ,|player|
-                                        player.group_buff_generation.get(&(GW2SkillID::QuicknessBuff as i32)).unwrap() +
-                                        player.off_group_buff_generation.get(&(GW2SkillID::QuicknessBuff as i32)).unwrap() < 30. &&
-                                        player.group_buff_generation.get(&(GW2SkillID::AlacrityBuff as i32)).unwrap() +
-                                        player.off_group_buff_generation.get(&(GW2SkillID::AlacrityBuff as i32)).unwrap() < 30.
-                                    )
-                                },
-                                cmp_fn: |_, _| Ordering::Equal,
-                                is_sortable: false,
-                                alignment: TableColAlignment::AlignStart,
-                                ..Default::default()
-                            }),
-                            Box::new(TableHeaderEntry {
-                                name: "Might".to_string(),
-                                content: |row| {
-                                    get_boon_entry(row, GW2SkillID::MightBuff as i32, 13.0, 19.0, 24.5, false)
-                                },
-                                cmp_fn: |a, b|
-                                    a.data.get_squad_uptime(GW2SkillID::MightBuff as i32).total_cmp(
-                                    &b.data.get_squad_uptime(GW2SkillID::MightBuff as i32)),
-                                is_sortable: true,
-                                class: Some("boon-grid-td".to_owned()),
-                                ..Default::default()
-                            }),
-                            Box::new(TableHeaderEntry {
-                                name: "Prot".to_string(),
-                                content: |row| {
-                                    html!{ format!("{:.1}%", row.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32)) }
-                                },
-                                cmp_fn: |a, b|
-                                    a.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32).total_cmp(
-                                    &b.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32)),
-                                is_sortable: true,
-                                bg_color: Some(|row|{
-                                    let uptime = row.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32);
-                                    get_color_from_gradient(uptime, 0.0, 55.0, 98.0)
-                                }),
-                                alignment: TableColAlignment::AlignStart,
-                                ..Default::default()
-                            }),
-                            Box::new(TableHeaderEntry {
-                                name: "Sc.".to_string(),
-                                content: |row| {
-                                    html!{ format!("{:.1}%", row.data.get_squad_uptime(DamageModID::Scholar as i32)) }
-                                },
-                                cmp_fn: |a, b|
-                                    a.data.get_squad_uptime(DamageModID::Scholar as i32).total_cmp(
-                                    &b.data.get_squad_uptime(DamageModID::Scholar as i32)),
-                                is_sortable: true,
-                                bg_color: Some(|row|{
-                                    let uptime = row.data.get_squad_uptime(DamageModID::Scholar as i32);
-                                    get_color_from_gradient(uptime, 50.0, 77.0, 98.0)
-                                }),
-                                alignment: TableColAlignment::AlignStart,
-                                ..Default::default()
-                            }),
-                            Box::new(TableHeaderEntry {
-                                name: "#Healer".to_string(),
-                                content: |row| {
-                                    let heal_count = row.data.players.iter().fold(0, |state, player| {
-                                        let build = BuildGuesser::new().get_by_hash(player.build_hash);
-                                        match build {
-                                            None => state,
-                                            Some(build) => if build.heal { 1 + state } else { state },
-                                        }
-                                    });
-                                    html!{heal_count}
-                                },
-                                alignment: TableColAlignment::AlignStart,
-                                ..Default::default()
-                            }),
-                            Box::new(TableHeaderEntry {
-                                name: "Log".to_string(),
-                                content: |row| { html!{ <a href={row.url.clone()} target={"_blank"}>{"Link"}</a> }},
-                                alignment: TableColAlignment::AlignStart,
-                                ..Default::default()
-                            })
-                            ]} data={successful_log_sorted_prop} />
+                        <input class="form-check-input mt-0" type="checkbox" id="chkMoreColumns"/>
+                        <label class="ms-1" for="chkMoreColumns">{"W6"}</label>
+                        <TableV2<ShortLogInfoProp> table_id="succesful-attempts-tbl" columns={successful_logs_colums} data={successful_log_sorted_prop} />
                     }
                     </div>
                     <div class="healer_count_stats">

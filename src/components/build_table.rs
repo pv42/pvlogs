@@ -11,15 +11,15 @@ use yew::{html, Html};
 use yew_router::prelude::Link;
 
 #[derive(Properties, PartialEq)]
-pub(crate) struct BuildTableProps {
-    pub(crate) build_counts: HashMap<String, i32>,
-    pub(crate) builds: HashMap<String, PlayerBuildData>,
-    pub(crate) build_dps_sum: HashMap<String, i32>,
-    pub(crate) build_dps_max: HashMap<String, i32>,
-    pub(crate) build_cc_sum: HashMap<String, f64>,
-    pub(crate) build_dps_data: HashMap<String, Vec<i32>>,
-    pub(crate) build_uptime_sum: Option<HashMap<String, f64>>,
-    pub(crate) total_max_dps: i32,
+pub struct BuildTableProps {
+    pub build_counts: HashMap<String, i32>,
+    pub builds: HashMap<String, PlayerBuildData>,
+    pub build_dps_sum: HashMap<String, i32>,
+    pub build_dps_max: HashMap<String, i32>,
+    pub build_cc_sum: HashMap<String, f64>,
+    pub build_dps_data: HashMap<String, Vec<i32>>,
+    pub build_uptime_sum: Option<HashMap<String, f64>>,
+    pub total_max_dps: i32,
 }
 
 #[derive(Properties, PartialEq, Clone)]
@@ -35,7 +35,7 @@ struct BuildStats {
 }
 
 #[function_component(BuildTable)]
-pub(crate) fn build_table(
+pub fn build_table(
     BuildTableProps {
         build_counts,
         builds,
@@ -68,51 +68,51 @@ pub(crate) fn build_table(
     let mut columns = vec![
         Box::new(TableHeaderEntry::<BuildStats> {
             name: "Build".to_string(),
-            content: |row| {
+            content: Box::new(|row| {
                 let prof_icon_url = format!("/img/{}_tango_icon_20px.png", &row.build.profession);
                 html! {
                     <Link<Route> to={Route::Build {build_hash: row.build.hash}}>
                         <img src={prof_icon_url} alt={row.build.profession.clone()} class="small-icon"/> {&row.build.name.clone()}
                     </Link<Route>>
                 }
-            },
-            cmp_fn: |a, b| a.build.profession.cmp(&b.build.profession),
+            }),
+            cmp_fn: Box::new(|a, b| a.build.profession.cmp(&b.build.profession)),
             is_sortable: true,
             alignment: TableColAlignment::AlignStart,
             ..Default::default()
         }),
         Box::new(TableHeaderEntry {
             name: "#".to_string(),
-            content: |row| html! {row.count},
-            cmp_fn: |a, b| a.count.cmp(&b.count),
+            content: Box::new(|row| html! {row.count}),
+            cmp_fn: Box::new(|a, b| a.count.cmp(&b.count)),
             is_sortable: true,
             alignment: TableColAlignment::AlignEnd,
             ..Default::default()
         }),
         Box::new(TableHeaderEntry {
             name: "DPS".to_string(),
-            content: |row| html! {row.dps_avg},
-            cmp_fn: |a, b| a.dps_avg.cmp(&b.dps_avg),
+            content: Box::new(|row| html! {row.dps_avg}),
+            cmp_fn: Box::new(|a, b| a.dps_avg.cmp(&b.dps_avg)),
             is_sortable: true,
             alignment: TableColAlignment::AlignEnd,
             ..Default::default()
         }),
         Box::new(TableHeaderEntry {
             name: "DPS VIZ".to_string(),
-            content: |row| {
+            content: Box::new(|row| {
                 html! {
                         <DistViz data={row.dps_data.clone()} class_name={get_class_from_spec(&row.build.profession)} global_max_value={row.total_max_dps}/>
                 }
-            },
-            cmp_fn: |a, b| a.dps_max.cmp(&b.dps_max),
+            }),
+            cmp_fn: Box::new(|a, b| a.dps_max.cmp(&b.dps_max)),
             is_sortable: true,
             alignment: TableColAlignment::AlignStart,
             ..Default::default()
         }),
         Box::new(TableHeaderEntry {
             name: "CC".to_string(),
-            content: |row| html! { format!("{:.0}", row.cc_avg) },
-            cmp_fn: |a, b| a.cc_avg.total_cmp(&b.cc_avg),
+            content: Box::new(|row| html! { format!("{:.0}", row.cc_avg) }),
+            cmp_fn: Box::new(|a, b| a.cc_avg.total_cmp(&b.cc_avg)),
             is_sortable: true,
             alignment: TableColAlignment::AlignEnd,
             ..Default::default()
@@ -121,8 +121,8 @@ pub(crate) fn build_table(
     if build_uptime_sum.is_some() {
         columns.push(Box::new(TableHeaderEntry {
             name: "Uptime".to_string(),
-            content: |row| html! { format!("{:.1}%", row.uptime_avg.unwrap()) },
-            cmp_fn: |a, b| a.uptime_avg.unwrap().total_cmp(&b.uptime_avg.unwrap()),
+            content: Box::new(|row| html! { format!("{:.1}%", row.uptime_avg.unwrap()) }),
+            cmp_fn: Box::new(|a, b| a.uptime_avg.unwrap().total_cmp(&b.uptime_avg.unwrap())),
             is_sortable: true,
             alignment: TableColAlignment::AlignEnd,
             ..Default::default()

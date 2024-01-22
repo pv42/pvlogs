@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use yew::prelude::*;
 use yew_router::components::Link;
 
-use yew_bootstrap::component::{NavBar, NavItem};
+use yew_bootstrap::component::NavBar;
 use yew_router::hooks::use_location;
 use yew_router::Routable;
 
@@ -29,7 +29,7 @@ fn nav_router_item(NavRouterItemProps { to, text }: &NavRouterItemProps) -> Html
 }
 
 #[function_component(NavHeader)]
-pub(crate) fn nav_header() -> Html {
+pub fn nav_header() -> Html {
     html!(
         <NavBar class="navbar-expand-lg navbar-dark btn-primary" expanded={true}>
         <NavRouterItem text="Bosses" to={Route::Home} />
