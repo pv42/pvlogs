@@ -126,7 +126,23 @@ impl ShortLogData {
                 "Jintoniq",
                 "Goldless Kaiji"
             ],
-            "Aegas.1069" => vec!["Uriel Evaniscus", "Sariel Evaniscus", "Rei Evaniscus"],
+            "Aegas.1069" => vec![
+                "Uriel Evaniscus", 
+                "Sariel Evaniscus", 
+                "Rei Evaniscus",
+                "Amsiael Evaniscus",
+                "Abdiel Evaniscus",
+                "Suriel Evaniscus",
+                "Iofiel Evaniscus",
+                "Historia Evaniscus",
+                "Artillery Barage",
+                "Maria Evaniscus",
+                // MoreEwayne.1732
+                "Rarely Distorts",
+                "Loot At That Aegis",
+                "Boons With Benefits",
+                "Alacrity Dealer"
+            ],
             "CaptainBloodloss.5732" => vec![
                 "Binna Brakardottir",
                 "Doe Snowforge",
