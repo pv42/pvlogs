@@ -230,15 +230,15 @@ impl Component for ImportView {
                 let mut all_urls = Vec::new();
                 for encounter in elite_insight_json::gw2_data::get_encounters() {
                     let incl = match encounter.wing {
-                        1 => true,
-                        2 => true,
+                        //1 => true,
+                        //2 => true,
                         3 => true,
-                        4 => true,
-                        5 => true,
-                        6 => true,
-                        7 => true,
-                        8 => true,
-                        9 => true,
+                        //4 => true,
+                        //5 => true,
+                        //6 => true,
+                        //7 => true,
+                        //8 => true,
+                        //9 => true,
                         _ => false,
                     };
                     if !incl {

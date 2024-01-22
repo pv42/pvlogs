@@ -504,7 +504,7 @@ impl Component for BossDetails {
                 }),
                 is_sortable: true,
                 class: Some("boon-grid-td".to_owned()),
-                min_width: Some(89),
+                min_width: Some(95),
                 ..Default::default()
             },
             TableHeaderEntry {
@@ -543,7 +543,7 @@ impl Component for BossDetails {
                         .total_cmp(&b.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32))
                 }),
                 is_sortable: true,
-                min_width: Some(89),
+                min_width: Some(95),
                 class: Some("boon-grid-td".to_owned()),
                 ..Default::default()
             },
@@ -724,6 +724,7 @@ impl Component for BossDetails {
                         let b_dps = b.data.get_player(acc).map(|p| p.target_dps).unwrap_or(0);
                         a_dps.cmp(&b_dps)
                     }),
+                    alignment: TableColAlignment::AlignEnd,
                     ..Default::default()
                 });
             }

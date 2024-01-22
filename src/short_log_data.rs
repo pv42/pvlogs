@@ -274,6 +274,22 @@ fn get_uptime_dps_phases(ei_data: &EliteInsightData, player: &EIPlayer, buff_id:
             let dps_phase_names = vec!["Dhuum Fight", "Ritual"];
             get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
         }
+        "Qadim" | "Qadim CM" => {
+            let dps_phase_names = vec!["Hydra", "Qadim P1" ,"Apocalypse", "Qadim P2", "Wyvern", "Qadim P3"];
+            get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
+        }
+        "Cardinal Adina" | "Cardinal Adina CM" => {
+            let dps_phase_names = vec!["Phase 1", "Split 1", "Phase 2",  "Split 2", "Phase 3", "Split 3", "Phase 4"];
+            get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
+        }
+        "Cardinal Sabir" | "Cardinal Sabir CM" => {
+            let dps_phase_names = vec!["Phase 1", "Phase 2", "Phase 3"];
+            get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
+        }
+        "Xera" => {
+            let dps_phase_names = vec!["Phase 1", "Phase 2"];
+            get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
+        }
         _ => player.get_buff_uptime_total(buff_id),
     }
 }
