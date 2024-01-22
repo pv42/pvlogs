@@ -662,6 +662,7 @@ impl Component for BossDetails {
                 ("Risaya", "RisayaKinan.9876"),
                 ("Stubby", "Bobby.5261"),
                 ("oingo", "oingo boingo.7095"),
+                ("flare", "flare.8627")
                 //("flare", ""),
             ];
             for (name, acc) in players_with_colun {

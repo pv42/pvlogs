@@ -106,6 +106,8 @@ impl ShortLogData {
                 "Rayna Caslin",
                 "The Nörn",
                 "The Silvarii",
+                "Lihra Caslin",
+                "Ninlil Caslin"
             ],
             "Kerchu.1906" => vec![
                 "Tsunamika",
@@ -115,9 +117,14 @@ impl ShortLogData {
                 "Buucheg",
                 "Sticky Claws",
                 "Keepitreel",
+                "Nekomplèkt",
+                "Grand Reverend",
                 "Schrottattilerie",
                 "Nrrw",
+                "Tsunamike",
+                "Rebound Was On Cd",
                 "Jintoniq",
+                "Goldless Kaiji"
             ],
             "Aegas.1069" => vec!["Uriel Evaniscus", "Sariel Evaniscus", "Rei Evaniscus"],
             "CaptainBloodloss.5732" => vec![
@@ -137,6 +144,9 @@ impl ShortLogData {
                 "Techo Feline",
                 "Fernais",
                 "Io Mimoki",
+                "Mentis Dividi",
+                "Kaikukaarna",
+                "Enthum"
             ],
             "RDEF.8513" => vec![
                 "Shalis Ironhealer",
@@ -149,6 +159,10 @@ impl ShortLogData {
                 "Isandri Kinan",
                 "Sarya Kinan",
                 "Kiyra Kinan",
+                "Ilira Kinan",
+                "ELena Kinan",
+                "Dari Kinan",
+                "Sora Kinan"
             ],
             "Bobby.5261" => vec![
                 "Stübby I",
@@ -156,6 +170,9 @@ impl ShortLogData {
                 "Stubby Ill",
                 "Stúbby",
                 "Bomboozled",
+                "Stubbíe",
+                "Stübby",
+                "Stubbié"
             ],
             "oingo boingo.7095" => vec![
                 "Oingo Or Boingo",
@@ -163,6 +180,21 @@ impl ShortLogData {
                 "Oingo And Boingo",
                 "Oingonant",
                 "Oîngoboîngo",
+                "Oingomancer",
+                // boingo oingo from here on
+                "Boingo Oingo",
+                "Boingos And Oingos",
+                "Boigonant",
+                "Boingomancer",
+                "Boingoingo"
+            ],
+            "flare.8627" => vec![
+                "Shlendelzare",
+                "Ah Yes One Button",
+                "Katheleen Stormborn",
+                "Asure Holo Dancer",
+                // from flare.3584
+                "Shlendelzáre"
             ],
             _ => todo!("unknown acc: {}", account_name),
         };

@@ -10,7 +10,6 @@ dist/**
 CMakeFiles/*
 assets/*
 data/*
-img/boss/*
 src/test-indexeddb.html
 download_asset.py
 https---i.imgur.com-3IBkNM6.png
