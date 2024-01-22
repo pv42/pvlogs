@@ -4,7 +4,7 @@ pages:
   script:
     - curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
     - cargo binstall trunk -y
-    - rustup target add wasm32-unknown-unknow
+    - rustup target add wasm32-unknown-unknown
     - trunk build
   artifacts:
     paths:
