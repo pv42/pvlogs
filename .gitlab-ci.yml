@@ -9,3 +9,4 @@ pages:
   artifacts:
     paths:
       - dist
+  publish: dist
