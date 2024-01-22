@@ -2,7 +2,9 @@ image: rust:latest
 
 pages:
   script:
-    - cargo install --locked trunk
+    - curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
+    - cargo binstall --locked trunk
+    - rustup target add wasm32-unknown-unknow
     - trunk build
   artifacts:
     paths:
