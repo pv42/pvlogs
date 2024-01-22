@@ -2,7 +2,7 @@ image: rust:latest
 
 pages:
   script:
-    - cargo binstall trunk
+    - cargo install --locked trunk
     - trunk build
   artifacts:
     paths:
