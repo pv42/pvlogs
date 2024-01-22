@@ -14,15 +14,15 @@ pub fn builds_view() -> Html {
         <div class="overflow-auto">
         <div class="container mt-2">
         <TableV2<PlayerBuildData> table_id="builds" data={BuildGuesser::new().get_builds()} columns={vec![
-            Box::new(TableHeaderEntry::<PlayerBuildData> {
+            TableHeaderEntry::<PlayerBuildData> {
                 name: "Name".to_string(),
                 content: Box::new(|row| html! { <Link<Route> to={Route::Build {build_hash: row.hash}}> {row.name.clone()} </Link<Route>> }),
                 cmp_fn: Box::new(|a, b| a.name.cmp(&b.name)),
                 is_sortable: true,
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Profession".to_string(),
                 content: Box::new(|row| html! {
                     <>
@@ -33,8 +33,8 @@ pub fn builds_view() -> Html {
                 is_sortable: true,
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Boons".to_string(),
                 content: Box::new(|row| html! {
                     <>
@@ -45,8 +45,8 @@ pub fn builds_view() -> Html {
                 is_sortable: true,
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Healer".to_string(),
                 content: Box::new(|row| html! {
                     <>
@@ -56,15 +56,15 @@ pub fn builds_view() -> Html {
                 is_sortable: true,
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Damage Type".to_string(),
                 content: Box::new(|row| html! {row.damage_type.to_string()}),
                 cmp_fn:  Box::new(|a, b| a.damage_type.partial_cmp(&b.damage_type).unwrap_or(Ordering::Equal)),
                 is_sortable: true,
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            })
+            }
         ]
         } />
         </div>

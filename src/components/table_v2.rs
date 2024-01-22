@@ -1,3 +1,4 @@
+use gloo_console::log;
 use std::cmp::Ordering;
 use std::marker::PhantomData;
 use yew::{classes, html, Callback, Component, Context, Html, Properties};
@@ -30,6 +31,7 @@ pub struct TableHeaderEntry<T> {
     pub cmp_fn: Box<dyn Fn(&T, &T) -> Ordering>,
     pub is_sortable: bool,
     pub width: Option<u32>,
+    pub min_width: Option<u32>,
     pub bg_color: Option<Box<dyn Fn(&T) -> String>>,
     pub alignment: TableColAlignment,
     pub class: Option<String>,
@@ -42,6 +44,7 @@ impl<T> Default for TableHeaderEntry<T> {
             content: Box::new(|_input| html!("missing content")),
             cmp_fn: Box::new(|_, _| Ordering::Equal),
             width: None,
+            min_width: None,
             is_sortable: false,
             bg_color: None,
             alignment: TableColAlignment::AlignStart,
@@ -61,6 +64,7 @@ impl<T> TableHeaderEntry<T> {
             content: content,
             cmp_fn,
             width: None,
+            min_width: None,
             is_sortable: true,
             bg_color: None,
             alignment: TableColAlignment::AlignEnd,
@@ -78,6 +82,7 @@ impl<T> TableHeaderEntry<T> {
             content: content,
             cmp_fn,
             width: Some(width),
+            min_width: Some(width),
             is_sortable: true,
             bg_color: None,
             alignment: TableColAlignment::AlignEnd,
@@ -94,14 +99,16 @@ pub struct TableV2Message {
 
 #[derive(Properties)]
 pub struct TableV2Props<T> {
-    pub columns: Vec<Box<TableHeaderEntry<T>>>,
+    pub columns: Vec<TableHeaderEntry<T>>,
     pub table_id: String,
     pub data: Vec<T>,
 }
 
 impl<T> PartialEq for TableV2Props<T> {
     fn eq(&self, other: &Self) -> bool {
-        return self.table_id == other.table_id && self.data.len() == other.data.len();
+        return self.table_id == other.table_id
+            && self.data.len() == other.data.len()
+            && self.columns.len() == other.columns.len();
     }
 }
 
@@ -131,8 +138,8 @@ impl<T: 'static + Clone> Component for TableV2<T> {
 
     fn view(&self, ctx: &Context<Self>) -> Html {
         let columns = &ctx.props().columns;
-        let data = &ctx.props().data;
         let table_id = &ctx.props().table_id;
+        let data = &ctx.props().data;
         let link = ctx.link().clone();
         let current_sort_index = self.current_sort_index;
         let current_sort_order = self.current_sort_order;
@@ -151,9 +158,11 @@ impl<T: 'static + Clone> Component for TableV2<T> {
         });
         let headers = columns.iter().enumerate().map(move |(index, column_data)| {
             let set_sort_index = set_sort_index.clone();
-            let style = match column_data.width {
-                None => { "".to_string() }
-                Some(width) => { format!("width:{width}px;min-width:{width}px") }
+            let style = match (column_data.width , column_data.min_width) {
+                (None,None) =>  "".to_string(),
+                (Some(width),None) => format!("width:{width}px"),
+                (None, Some(min_width),) => format!("min-width:{min_width}px"),
+                (Some(width), Some(min_width)) => format!("width:{width}px;min-width:{min_width}px")
             };
             let aria_sort;
             if self.current_sort_index == index {

@@ -1,8 +1,22 @@
-use std::{collections::HashMap, vec};
+use std::{
+    cmp::min,
+    collections::{HashMap, HashSet},
+    vec,
+};
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
-use elite_insight_json::gw2_data;
+use elite_insight_json::{
+    ei_dto::{
+        ei_actor::EIActor,
+        ei_data_types::{EIPhase, EliteInsightData},
+        ei_player::EIPlayer,
+    },
+    gw2_data::{self, DamageModID, GW2SkillID},
+};
+use gloo_console::log;
 use serde::{Deserialize, Serialize};
+
+use crate::builds::BuildGuesser;
 
 #[derive(Clone, PartialEq, Deserialize, Serialize)]
 pub struct ShortLogPlayer {
@@ -107,7 +121,7 @@ impl ShortLogData {
                 "The Nörn",
                 "The Silvarii",
                 "Lihra Caslin",
-                "Ninlil Caslin"
+                "Ninlil Caslin",
             ],
             "Kerchu.1906" => vec![
                 "Tsunamika",
@@ -124,11 +138,11 @@ impl ShortLogData {
                 "Tsunamike",
                 "Rebound Was On Cd",
                 "Jintoniq",
-                "Goldless Kaiji"
+                "Goldless Kaiji",
             ],
             "Aegas.1069" => vec![
-                "Uriel Evaniscus", 
-                "Sariel Evaniscus", 
+                "Uriel Evaniscus",
+                "Sariel Evaniscus",
                 "Rei Evaniscus",
                 "Amsiael Evaniscus",
                 "Abdiel Evaniscus",
@@ -141,7 +155,7 @@ impl ShortLogData {
                 "Rarely Distorts",
                 "Loot At That Aegis",
                 "Boons With Benefits",
-                "Alacrity Dealer"
+                "Alacrity Dealer",
             ],
             "CaptainBloodloss.5732" => vec![
                 "Binna Brakardottir",
@@ -162,7 +176,7 @@ impl ShortLogData {
                 "Io Mimoki",
                 "Mentis Dividi",
                 "Kaikukaarna",
-                "Enthum"
+                "Enthum",
             ],
             "RDEF.8513" => vec![
                 "Shalis Ironhealer",
@@ -178,7 +192,7 @@ impl ShortLogData {
                 "Ilira Kinan",
                 "ELena Kinan",
                 "Dari Kinan",
-                "Sora Kinan"
+                "Sora Kinan",
             ],
             "Bobby.5261" => vec![
                 "Stübby I",
@@ -188,7 +202,7 @@ impl ShortLogData {
                 "Bomboozled",
                 "Stubbíe",
                 "Stübby",
-                "Stubbié"
+                "Stubbié",
             ],
             "oingo boingo.7095" => vec![
                 "Oingo Or Boingo",
@@ -202,7 +216,7 @@ impl ShortLogData {
                 "Boingos And Oingos",
                 "Boigonant",
                 "Boingomancer",
-                "Boingoingo"
+                "Boingoingo",
             ],
             "flare.8627" => vec![
                 "Shlendelzare",
@@ -210,7 +224,7 @@ impl ShortLogData {
                 "Katheleen Stormborn",
                 "Asure Holo Dancer",
                 // from flare.3584
-                "Shlendelzáre"
+                "Shlendelzáre",
             ],
             _ => todo!("unknown acc: {}", account_name),
         };
@@ -230,4 +244,199 @@ impl PartialEq for ShortLogInfo {
     fn eq(&self, other: &Self) -> bool {
         self.url == other.url
     }
+}
+
+fn get_uptime_by_phases(
+    phases: &Vec<EIPhase>,
+    dps_phase_names: Vec<&str>,
+    buff_id: i64,
+    player: &EIPlayer,
+) -> f64 {
+    let phase_indices_and_len: Vec<_> = phases
+        .iter()
+        .enumerate()
+        .filter(|(_i, phase)| dps_phase_names.contains(&phase.name.as_str()))
+        .map(|(index, phase)| (index, phase.end - phase.start))
+        .collect();
+    let sum = phase_indices_and_len
+        .iter()
+        .fold(0, |sum, (_, len)| sum + len) as f64;
+    let mut uptime = 0.0;
+    for (index, len) in phase_indices_and_len {
+        uptime += player.get_buff_uptime_phase(buff_id, index) * len as f64 / sum;
+    }
+    uptime
+}
+
+fn get_uptime_dps_phases(ei_data: &EliteInsightData, player: &EIPlayer, buff_id: i64) -> f64 {
+    match ei_data.fight_name.as_str() {
+        "Dhuum" | "Dhuum CM" => {
+            let dps_phase_names = vec!["Dhuum Fight", "Ritual"];
+            get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
+        }
+        _ => player.get_buff_uptime_total(buff_id),
+    }
+}
+
+pub fn generate_short_log_data(
+    ei_data: &EliteInsightData,
+    boss_id: &str,
+    build_guesser: &BuildGuesser,
+) -> ShortLogData {
+    let mut players = vec![];
+    let mut tank_players = vec![];
+    let mut special_players = vec![];
+    match ei_data.fight_name.as_str() {
+        "Soulless Horror CM" | "Soulless Horror" | "ag535 CM" => {
+            tank_players = get_top_players_by_mechanic(ei_data, "Fixate", 2, None, 0);
+        }
+        "Qadim the Peerless" | "ag121" => {
+            tank_players = get_top_players_by_mechanic(
+                ei_data,
+                "Fixated",
+                1,
+                Some(ei_data.duration.num_milliseconds() / 2),
+                0,
+            );
+            special_players = get_top_players_by_mechanic(ei_data, "Orb caught", 3, None, 0);
+        }
+        "Qadim" | "Qadim CM" => {
+            special_players = get_top_players_by_mechanic(ei_data, "Lamp", 2, None, 2);
+        }
+        "Vale Guardian"
+        | "Gorseval the Multifarious"
+        | "Keep Construct"
+        | "Keep Construct CM"
+        | "Xera"
+        | "Deimos"
+        | "Deimos CM"
+        | "Dhuum"
+        | "Dhuum CM"
+        | "Cardinal Adina"
+        | "Cardinal Adina CM" => {
+            tank_players = get_toughness_tanks(ei_data, 1);
+        }
+        "Twin Largos" | "Twin Largos CM" => {
+            tank_players = get_toughness_tanks(ei_data, 2);
+        }
+        _ => {}
+    }
+    let mut processed_accounts = HashSet::new();
+    for player in &ei_data.players {
+        if processed_accounts.contains(&player.account()) {
+            log!(
+                "Found multiple players for account",
+                &player.account().to_owned()
+            );
+            continue;
+        }
+        processed_accounts.insert(player.account().clone());
+        let quickness_uptime =
+            get_uptime_dps_phases(ei_data, player, GW2SkillID::QuicknessBuff as i64);
+        let alac_uptime = get_uptime_dps_phases(ei_data, player, GW2SkillID::AlacrityBuff as i64);
+        let quickness_group =
+            player.get_group_buff_generation_total(GW2SkillID::QuicknessBuff as i64);
+        let quickness_off_group =
+            player.get_off_group_buff_generation_total(GW2SkillID::QuicknessBuff as i64);
+        let alac_group = player.get_group_buff_generation_total(GW2SkillID::AlacrityBuff as i64);
+        let alac_off_group =
+            player.get_off_group_buff_generation_total(GW2SkillID::AlacrityBuff as i64);
+        let prot_uptime = player.get_buff_uptime_total(GW2SkillID::ProtectionBuff as i64);
+        let might_uptime = get_uptime_dps_phases(ei_data, player, GW2SkillID::MightBuff as i64);
+        let scholar_uptime = match player.get_damage_mod_uptime(DamageModID::Scholar as i32) {
+            None => 0.0,
+            Some(uptime) => 100.0 * uptime.get_uptime_hits(),
+        };
+        let mut uptimes = HashMap::new();
+        uptimes.insert(GW2SkillID::QuicknessBuff as i32, quickness_uptime);
+        uptimes.insert(GW2SkillID::AlacrityBuff as i32, alac_uptime);
+        uptimes.insert(GW2SkillID::ProtectionBuff as i32, prot_uptime);
+        uptimes.insert(GW2SkillID::MightBuff as i32, might_uptime);
+        uptimes.insert(DamageModID::Scholar as i32, scholar_uptime);
+        let mut group_gen = HashMap::new();
+        group_gen.insert(GW2SkillID::QuicknessBuff as i32, quickness_group);
+        group_gen.insert(GW2SkillID::AlacrityBuff as i32, alac_group);
+        let mut off_group_gen = HashMap::new();
+        off_group_gen.insert(GW2SkillID::QuicknessBuff as i32, quickness_off_group);
+        off_group_gen.insert(GW2SkillID::AlacrityBuff as i32, alac_off_group);
+        let mut roles = None;
+        for tank_player in &tank_players {
+            if player.name() == tank_player.name() {
+                roles = Some(vec!["tank".to_string()])
+            }
+        }
+        for special in &special_players {
+            if player.name() == special.name() {
+                roles = Some(vec!["special".to_string()])
+            }
+        }
+        players.push(ShortLogPlayer {
+            target_cc: player.get_all_targets_cc(),
+            target_dps: player.get_all_targets_dps(),
+            //build: builds::get_player_build(player),
+            build_hash: build_guesser.guess_build(player).hash,
+            buff_uptime: uptimes,
+            group_buff_generation: group_gen,
+            off_group_buff_generation: off_group_gen,
+            sub_group: player.sub_group(),
+            name: player.name().to_owned(),
+            roles,
+        });
+    }
+    let data = ShortLogData {
+        duration: ei_data.duration.num_milliseconds(),
+        is_cm: ei_data.is_cm,
+        start_time: ei_data.time_start_std.timestamp() * 1000,
+        boss_id: boss_id.to_string(),
+        players,
+    };
+    return data;
+}
+
+fn get_top_players_by_mechanic(
+    ei_data: &EliteInsightData,
+    mechanic_name: &str,
+    count: usize,
+    before_ms: Option<i64>,
+    min_count: i32,
+) -> Vec<EIPlayer> {
+    let mechanic_counts = ei_data.get_mechanic_counts(mechanic_name, before_ms);
+    let mut players_filtered = ei_data
+        .players
+        .clone()
+        .into_iter()
+        .filter(|player| {
+            mechanic_counts.contains_key(player.name())
+                && mechanic_counts.get(player.name()).unwrap() >= &min_count
+        })
+        .collect::<Vec<EIPlayer>>();
+    players_filtered.sort_by(|p1, p2| {
+        mechanic_counts
+            .get(p2.name())
+            .unwrap()
+            .cmp(mechanic_counts.get(p1.name()).unwrap())
+    });
+
+    let last = min(count, players_filtered.len());
+    return if last == 0 {
+        vec![]
+    } else {
+        players_filtered[0..last].to_vec()
+    };
+}
+
+fn get_toughness_tanks(ei_data: &EliteInsightData, count: usize) -> Vec<EIPlayer> {
+    let mut toughness_players = ei_data
+        .players
+        .clone()
+        .into_iter()
+        .filter(|player| player.toughness_rank() > 0 && player.friendly_npc != Some(true))
+        .collect::<Vec<EIPlayer>>();
+    toughness_players.sort_by(|p1, p2| p2.toughness_rank().cmp(&p1.toughness_rank()));
+    let last = min(count, toughness_players.len());
+    return if last == 0 {
+        vec![]
+    } else {
+        toughness_players[0..last].to_vec()
+    };
 }

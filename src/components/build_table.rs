@@ -66,7 +66,7 @@ pub fn build_table(
         });
     });
     let mut columns = vec![
-        Box::new(TableHeaderEntry::<BuildStats> {
+        TableHeaderEntry::<BuildStats> {
             name: "Build".to_string(),
             content: Box::new(|row| {
                 let prof_icon_url = format!("/img/{}_tango_icon_20px.png", &row.build.profession);
@@ -80,24 +80,24 @@ pub fn build_table(
             is_sortable: true,
             alignment: TableColAlignment::AlignStart,
             ..Default::default()
-        }),
-        Box::new(TableHeaderEntry {
+        },
+        TableHeaderEntry {
             name: "#".to_string(),
             content: Box::new(|row| html! {row.count}),
             cmp_fn: Box::new(|a, b| a.count.cmp(&b.count)),
             is_sortable: true,
             alignment: TableColAlignment::AlignEnd,
             ..Default::default()
-        }),
-        Box::new(TableHeaderEntry {
+        },
+        TableHeaderEntry {
             name: "DPS".to_string(),
             content: Box::new(|row| html! {row.dps_avg}),
             cmp_fn: Box::new(|a, b| a.dps_avg.cmp(&b.dps_avg)),
             is_sortable: true,
             alignment: TableColAlignment::AlignEnd,
             ..Default::default()
-        }),
-        Box::new(TableHeaderEntry {
+        },
+        TableHeaderEntry {
             name: "DPS VIZ".to_string(),
             content: Box::new(|row| {
                 html! {
@@ -108,25 +108,25 @@ pub fn build_table(
             is_sortable: true,
             alignment: TableColAlignment::AlignStart,
             ..Default::default()
-        }),
-        Box::new(TableHeaderEntry {
+        },
+        TableHeaderEntry {
             name: "CC".to_string(),
             content: Box::new(|row| html! { format!("{:.0}", row.cc_avg) }),
             cmp_fn: Box::new(|a, b| a.cc_avg.total_cmp(&b.cc_avg)),
             is_sortable: true,
             alignment: TableColAlignment::AlignEnd,
             ..Default::default()
-        }),
+        },
     ];
     if build_uptime_sum.is_some() {
-        columns.push(Box::new(TableHeaderEntry {
+        columns.push(TableHeaderEntry {
             name: "Uptime".to_string(),
             content: Box::new(|row| html! { format!("{:.1}%", row.uptime_avg.unwrap()) }),
             cmp_fn: Box::new(|a, b| a.uptime_avg.unwrap().total_cmp(&b.uptime_avg.unwrap())),
             is_sortable: true,
             alignment: TableColAlignment::AlignEnd,
             ..Default::default()
-        }));
+        });
     }
     html! {
         <TableV2<BuildStats> columns={columns} data={builds_stats} table_id="dps_tbl"/>

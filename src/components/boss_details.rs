@@ -7,6 +7,7 @@ use gloo_console::log;
 use gloo_storage::{LocalStorage, Storage};
 
 use serde::{Deserialize, Serialize};
+use wasm_bindgen::JsCast;
 use web_sys::window;
 use yew::prelude::*;
 use yew::{html, Component, Context, Html};
@@ -51,6 +52,7 @@ pub enum BossDetailMessage {
     RequestBossDisplayMsg(LMEncounter),
     LoadLogsMsg,
     BossLogsLoadedMsg(BossLogsData),
+    ShowMoreColsMessage(bool),
 }
 
 #[derive(Properties, PartialEq)]
@@ -316,6 +318,10 @@ impl Component for BossDetails {
                 self.is_loading_details = false;
                 true
             }
+            BossDetailMessage::ShowMoreColsMessage(show) => {
+                self.show_more_columns = show;
+                true
+            }
         };
     }
 
@@ -445,7 +451,7 @@ impl Component for BossDetails {
         // let build_guesser = self.build_guesser.clone();
         // TODO use single build guesser instance
         let mut successful_logs_colums = vec![
-            Box::new(TableHeaderEntry::sortable_w(
+            TableHeaderEntry::sortable_w(
                 "Date".to_string(),
                 Box::new(|row: &ShortLogInfoProp| {
                     let date: DateTime<Utc> = DateTime::from_utc(
@@ -456,8 +462,8 @@ impl Component for BossDetails {
                 }),
                 Box::new(|a, b| a.data.start_time.cmp(&b.data.start_time)),
                 100,
-            )),
-            Box::new(TableHeaderEntry::sortable_w(
+            ),
+            TableHeaderEntry::sortable_w(
                 "Duration".to_string(),
                 Box::new(|row| {
                     let mins = row.data.duration / (60 * 1000);
@@ -466,8 +472,8 @@ impl Component for BossDetails {
                 }),
                 Box::new(|a, b| a.data.duration.cmp(&b.data.duration)),
                 80,
-            )),
-            Box::new(TableHeaderEntry {
+            ),
+            TableHeaderEntry {
                 name: "Alac".to_string(),
                 content: Box::new(|row| {
                     gen_player_build_icons(row, &BuildGuesser::new(), |player| {
@@ -483,10 +489,10 @@ impl Component for BossDetails {
                     })
                 }),
                 alignment: TableColAlignment::AlignEnd,
-                width: Some(48),
+                min_width: Some(48),
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "A%".to_string(),
                 content: Box::new(|row| {
                     get_boon_entry(row, GW2SkillID::AlacrityBuff as i32, 50.0, 77.0, 98.0, true)
@@ -498,10 +504,10 @@ impl Component for BossDetails {
                 }),
                 is_sortable: true,
                 class: Some("boon-grid-td".to_owned()),
-                width: Some(89),
+                min_width: Some(89),
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Quick".to_string(),
                 content: Box::new(|row| {
                     gen_player_build_icons(row, &BuildGuesser::new(), |player| {
@@ -518,8 +524,8 @@ impl Component for BossDetails {
                 }),
                 alignment: TableColAlignment::AlignEnd,
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Q%".to_string(),
                 content: Box::new(|row| {
                     get_boon_entry(
@@ -537,11 +543,11 @@ impl Component for BossDetails {
                         .total_cmp(&b.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32))
                 }),
                 is_sortable: true,
-                width: Some(89),
+                min_width: Some(89),
                 class: Some("boon-grid-td".to_owned()),
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Other".to_string(),
                 content: Box::new(|row| {
                     gen_player_build_icons(row, &BuildGuesser::new(), |player| {
@@ -565,13 +571,13 @@ impl Component for BossDetails {
                                 < 30.
                     })
                 }),
-                width: Some(128),
+                min_width: Some(128),
                 cmp_fn: Box::new(|_, _| Ordering::Equal),
                 is_sortable: false,
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Might".to_string(),
                 content: Box::new(|row| {
                     get_boon_entry(row, GW2SkillID::MightBuff as i32, 13.0, 19.0, 24.5, false)
@@ -584,8 +590,8 @@ impl Component for BossDetails {
                 is_sortable: true,
                 class: Some("boon-grid-td".to_owned()),
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Prot".to_string(),
                 content: Box::new(|row| {
                     html! { format!("{:.1}%", row.data.get_squad_uptime(GW2SkillID::ProtectionBuff as i32)) }
@@ -602,11 +608,16 @@ impl Component for BossDetails {
                 })),
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Sc.".to_string(),
                 content: Box::new(|row| {
-                    html! { format!("{:.1}%", row.data.get_squad_uptime(DamageModID::Scholar as i32)) }
+                    let uptime = row.data.get_squad_uptime(DamageModID::Scholar as i32);
+                    if uptime > 0.0 {
+                        html! { format!("{:.1}%", uptime) }
+                    } else {
+                        Html::default()
+                    }
                 }),
                 cmp_fn: Box::new(|a, b| {
                     a.data
@@ -616,12 +627,16 @@ impl Component for BossDetails {
                 is_sortable: true,
                 bg_color: Some(Box::new(|row| {
                     let uptime = row.data.get_squad_uptime(DamageModID::Scholar as i32);
-                    get_color_from_gradient(uptime, 50.0, 77.0, 98.0)
+                    if uptime == 0.0 {
+                        "transparent".to_string()
+                    } else {
+                        get_color_from_gradient(uptime, 50.0, 77.0, 98.0)
+                    }
                 })),
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "#Healer".to_string(),
                 content: Box::new(|row| {
                     let heal_count = row.data.players.iter().fold(0, |state, player| {
@@ -641,15 +656,15 @@ impl Component for BossDetails {
                 }),
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            }),
-            Box::new(TableHeaderEntry {
+            },
+            TableHeaderEntry {
                 name: "Log".to_string(),
                 content: Box::new(
                     |row| html! { <a href={row.url.clone()} target={"_blank"}>{"Link"}</a> },
                 ),
                 alignment: TableColAlignment::AlignStart,
                 ..Default::default()
-            }),
+            },
         ];
         if self.show_more_columns {
             let players_with_colun = vec![
@@ -662,11 +677,10 @@ impl Component for BossDetails {
                 ("Risaya", "RisayaKinan.9876"),
                 ("Stubby", "Bobby.5261"),
                 ("oingo", "oingo boingo.7095"),
-                ("flare", "flare.8627")
-                //("flare", ""),
+                ("flare", "flare.8627"), //("flare", ""),
             ];
             for (name, acc) in players_with_colun {
-                successful_logs_colums.push(Box::new(TableHeaderEntry {
+                successful_logs_colums.push(TableHeaderEntry {
                     name: format!("{name} boons"),
                     content: Box::new(|log| {
                         log.data.get_player(acc).map_or(
@@ -696,8 +710,8 @@ impl Component for BossDetails {
                         }
                     })),
                     ..Default::default()
-                }));
-                successful_logs_colums.push(Box::new(TableHeaderEntry {
+                });
+                successful_logs_colums.push(TableHeaderEntry {
                     name: format!("{name} dps"),
                     content: Box::new(|log| {
                         log.data
@@ -711,13 +725,18 @@ impl Component for BossDetails {
                         a_dps.cmp(&b_dps)
                     }),
                     ..Default::default()
-                }));
+                });
             }
         }
         let on_toggle_more_cols = {
-            Callback::from(move |e: Event| {
-                log!(e);
-                //self.show_more_columns = true;
+            //let more = mode_filters.clone();
+            let link = ctx.link().clone();
+            Callback::from(move |ev: Event| {
+                let target: Option<web_sys::EventTarget> = ev.target();
+                let input = target.and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok());
+                if let Some(input) = input {
+                    link.send_message(BossDetailMessage::ShowMoreColsMessage(input.checked()));
+                }
             })
         };
         html! {
@@ -770,8 +789,12 @@ impl Component for BossDetails {
                             <Spinner style={BTSColor::Primary} class="ms-3"/>
                         </div>
                     } else {
-                        <input class="form-check-input mt-0" type="checkbox" id="chkMoreColumns" onchange={on_toggle_more_cols}/>
-                        <label class="ms-1" for="chkMoreColumns" >{"Show player columns"}</label>
+                        <div class="input-group mb-1 mt-1">
+                            <div class="input-group-text">
+                            <input class="form-check-input mt-0" type="checkbox" id="chkMoreColumns" checked={self.show_more_columns} onchange={on_toggle_more_cols}/>
+                            </div>
+                            <label class="input-group-text bg-light" for="chkMoreColumns">{"Show player columns"}</label>
+                        </div>
                         <TableV2<ShortLogInfoProp> table_id="succesful-attempts-tbl" columns={successful_logs_colums} data={successful_log_sorted_prop} />
                     }
                     </div>
