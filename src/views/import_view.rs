@@ -174,13 +174,19 @@ impl Component for ImportView {
         let link5 = link.clone();
         let link6 = link.clone();
         let import_lmc_callback = Callback::from(move |_| {
-            let link = link.clone();
+            let link: Scope<ImportView> = link.clone();
             link.send_message(ImportViewMessage::ImportStart);
+            let file_input = document().get_element_by_id("filelogmanagerdb").unwrap();
+            let file_input = file_input.dyn_into::<web_sys::HtmlInputElement>().unwrap();
+            let file = file_input.files().unwrap().get(0).unwrap();
             wasm_bindgen_futures::spawn_local(async move {
+                let file_ws = web_sys::File::from(file);
+                let file_gloo = gloo_file::File::from(file_ws);
+                let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
                 let indexed_db = indexed_db_binding::load_indexed_db().await;
                 //let build_guesser = BuildGuesser::new();
                 let mut logs_to_load = vec![];
-                let lmc = get_lm_cache().await;
+                let lmc: LogManagerCache = serde_json::from_str(&string).unwrap();
                 let encounter_ids: HashSet<LMEncounter> =
                     elite_insight_json::gw2_data::get_encounters()
                         .into_iter()
@@ -359,11 +365,9 @@ impl Component for ImportView {
                     <span class="input-group-text">{"Log Manager Data File"}</span>
                     <input class="form-control" type="file" id="filelogmanagerdb" aria-label="Log Manager File"/>
                 </div>
-                if cfg!(debug_assertions) {
-                    <Button text={"Import"} onclick={import_lmc_callback} disabled={self.state == ImportState::Importing}></Button>
-                } else {
-                    {"Coming soon ... "}
-                }
+                
+                <Button text={"Import"} onclick={import_lmc_callback} disabled={self.state == ImportState::Importing}></Button>
+                
 
             </div>
             </div>
