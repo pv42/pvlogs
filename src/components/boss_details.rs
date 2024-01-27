@@ -752,7 +752,7 @@ impl Component for BossDetails {
                         {"Logs"}</button>
                     </li>
                 </ul>
-                <div class="tab-content" id="tododelthismaybe">
+                <div class="tab-content" id="bosses_builds_or_logs">
                     <div class="tab-pane fade show active" id="builds" role="tabpanel" aria-labelledby="builds-tab">
                     if self.is_loading_details {
                         <div class="d-flex align-items-center justify-content-center mt-3">

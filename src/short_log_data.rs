@@ -4,7 +4,7 @@ use std::{
     vec,
 };
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use elite_insight_json::{
     ei_dto::{
         ei_actor::EIActor,
@@ -232,6 +232,21 @@ impl ShortLogData {
             .iter()
             .find(|p| player_names.contains(&p.name.as_str()))
     }
+    pub fn get_end_time(&self) -> DateTime<Utc> {
+        let usecs = self.start_time + self.duration;
+        let naive =
+            NaiveDateTime::from_timestamp_opt(usecs / 1000, ((usecs % 1000) * 1_000_000) as u32)
+                .expect("Invalid datetime");
+        Utc.from_utc_datetime(&naive)
+    }
+    pub fn get_start_time(&self) -> DateTime<Utc> {
+        let naive =
+            NaiveDateTime::from_timestamp_opt(self.start_time / 1000, 0).expect("Invalid datetime");
+        Utc.from_utc_datetime(&naive)
+    }
+    pub fn get_duration(&self) -> Duration {
+        Duration::milliseconds(self.duration)
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -275,11 +290,20 @@ fn get_uptime_dps_phases(ei_data: &EliteInsightData, player: &EIPlayer, buff_id:
             get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
         }
         "Qadim" | "Qadim CM" => {
-            let dps_phase_names = vec!["Hydra", "Qadim P1" ,"Apocalypse", "Qadim P2", "Wyvern", "Qadim P3"];
+            let dps_phase_names = vec![
+                "Hydra",
+                "Qadim P1",
+                "Apocalypse",
+                "Qadim P2",
+                "Wyvern",
+                "Qadim P3",
+            ];
             get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
         }
         "Cardinal Adina" | "Cardinal Adina CM" => {
-            let dps_phase_names = vec!["Phase 1", "Split 1", "Phase 2",  "Split 2", "Phase 3", "Split 3", "Phase 4"];
+            let dps_phase_names = vec![
+                "Phase 1", "Split 1", "Phase 2", "Split 2", "Phase 3", "Split 3", "Phase 4",
+            ];
             get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
         }
         "Cardinal Sabir" | "Cardinal Sabir CM" => {

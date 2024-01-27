@@ -365,10 +365,7 @@ impl Component for ImportView {
                     <span class="input-group-text">{"Log Manager Data File"}</span>
                     <input class="form-control" type="file" id="filelogmanagerdb" aria-label="Log Manager File"/>
                 </div>
-                
                 <Button text={"Import"} onclick={import_lmc_callback} disabled={self.state == ImportState::Importing}></Button>
-                
-
             </div>
             </div>
             <div class="col-6">

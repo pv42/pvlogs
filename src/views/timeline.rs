@@ -1,6 +1,7 @@
+use std::cmp::{max, min};
 use std::collections::HashMap;
 
-use chrono::{Datelike, NaiveDate};
+use chrono::{DateTime, Datelike, Duration, NaiveDate};
 use elite_insight_json::gw2_data;
 use yew::prelude::*;
 use yew_bootstrap::component::Spinner;
@@ -36,7 +37,7 @@ impl Component for Timeline {
             logs: vec![],
         }
     }
-    fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
+    fn update(&mut self, _ctx: &Context<Self>, msg: Self::Message) -> bool {
         for (date, logs) in msg.logs {
             self.logs.push((date, logs))
         }
@@ -45,7 +46,7 @@ impl Component for Timeline {
 
         true
     }
-    fn view(&self, ctx: &Context<Self>) -> Html {
+    fn view(&self, _ctx: &Context<Self>) -> Html {
         if self.is_loading {
             html! {
                 <div class="d-flex align-items-center justify-content-center mt-3">
@@ -54,16 +55,18 @@ impl Component for Timeline {
                 </div>
             }
         } else {
+            let scale = 7700.0;
             let days = self.logs.iter().map(|(date, logs)| {
                 let mut logs_sorted = logs.clone();
                 logs_sorted.sort_by(|log1, log2| log1.data.start_time.cmp(&log2.data.start_time));
                 let mut logs_html = vec![];
                 let mut last_end = 0;
+                let mut wing_data: HashMap<i32, (DateTime<chrono::prelude::Utc>, DateTime<chrono::prelude::Utc>, Vec<&ShortLogInfo>)> = HashMap::new();
                 for (index, log) in logs_sorted.iter().enumerate() {
                     let encounter = gw2_data::get_encounter_by_id(&log.data.boss_id);
-                    let wing = encounter.clone().map(|enc| enc.wing).unwrap_or(0) as usize;
+                    let wing = encounter.clone().map(|enc| enc.wing).unwrap_or(0);
                     let name = encounter.map(|enc| enc.short_name).unwrap_or_else(||log.data.boss_id.clone());
-                    let mut spacer_width = (log.data.start_time - last_end) as f64 / 8800.0;
+                    let mut spacer_width = (log.data.start_time - last_end) as f64 / scale;
                     let mut spacer_color = "#999";
                     if spacer_width > 400.0 {
                         spacer_width = 100.0;
@@ -74,11 +77,56 @@ impl Component for Timeline {
                         if index > 0 {
                             <span style={format!("width: {spacer_width:.1}px; display: inline-block; background: {spacer_color};height: 40px;")}></span>
                         }
-                        <span style={format!("width: {:.1}px; display: inline-block; line-height: 16px; overflow: hidden; background:linear-gradient(#aec951 80%, {} 20%); height: 40px;", log.data.duration as f64 / 8800.0, WING_COLORS[wing])}>{name}</span>
+                        <span style={format!("width: {:.1}px; display: inline-block; line-height: 16px; overflow: hidden; background:linear-gradient(#aec951 80%, {} 20%); height: 40px;", log.data.duration as f64 / scale, WING_COLORS[wing as usize])}>{name}</span>
                         </>
                     });
                     last_end = log.data.start_time + log.data.duration;
+
+                    wing_data.entry(wing).and_modify(|(start, end, logs)|{
+                        *start = min(*start, log.data.get_start_time());
+                        *end = max(*end, log.data.get_end_time());
+                        logs.push(log);
+
+                    }).or_insert((log.data.get_start_time(), log.data.get_end_time(), vec![log]));
                 }
+                let mut wing_data: Vec<_>= wing_data.into_iter().collect();
+                wing_data.sort_by(|(_, (sa, _ ,_ )),(_, (sb, _ ,_ ))| sa.cmp(sb));
+                let start = logs_sorted.first().map(|log| log.data.get_start_time()).unwrap_or_default();
+                let end = logs_sorted.last().map(|log| log.data.get_end_time()).unwrap_or_default();
+                let duration =  end - start;
+                let dur_hrs = duration.num_hours();
+                let dur_mins = duration.num_minutes() % 60;
+                let dur_secs = duration.num_seconds() % 60;
+                let date_ident = date.format("%d%m%y");
+                let wing_tabs = wing_data.iter().map(|(wing, _)|{
+                    html!{
+                    <li class="nav-item">
+                        <button class="nav-link" id={format!("wing-header-{wing}")} data-bs-toggle="tab" data-bs-target={format!("#wing{wing}-{date_ident}")} type="button" role="tab" aria-controls={format!("wing{wing}-{date_ident}")} aria-selected="true">
+                        {format!("W{wing}")}</button>
+                    </li>
+                    }
+                });
+                let wing_tables = wing_data.iter().map(|(wing, (_start, _end, logs))| {
+                        let logs_rows = logs.iter().map(|log| {
+                            let mins = log.data.get_duration().num_minutes();
+                            let secs = ((log.data.get_duration().num_milliseconds() % 60000) as f64) / 1000.0;
+                            html! {
+                                <tr>
+                                    <td>{log.data.boss_id.clone()}</td>
+                                    <td>{ format!("{mins}:{secs:05.2}")}</td>
+                                    <td><a href={log.url.clone()}>{"Log"}</a></td>
+                                </tr>
+                            }
+                        });
+                        html! {
+                            <div class="tab-pane fade" id={format!("wing{wing}-{date_ident}")} role="tabpanel" aria-labelledby={format!("wing-header-{wing}-{date_ident}")}>
+                                <table>
+                                { for logs_rows}
+                                </table>
+                            </div>
+                        }
+                    }
+                );
                 html! {
                     <div>
                         <span style="line-height:16px;display:inline-block;">
@@ -87,12 +135,33 @@ impl Component for Timeline {
                         { date.format("%m.").to_string()}
                         </span>
                         { for logs_html}
+                        <table>
+                            <tr>
+                                <td>{ "Start" }</td>
+                                <td>{ start.format("%H:%M:%S").to_string() }</td>
+                            </tr><tr>
+                                <td>{ "End" } </td>
+                                <td>{ end.format("%H:%M:%S").to_string() } </td>
+                            </tr><tr>
+                                <td>{ "Duration" } </td>
+                                <td>{ format!("{dur_hrs}:{dur_mins:02}:{dur_secs:02}") } </td>
+                            </tr><tr>
+                                <td>{ "Kills" } </td>
+                                <td>{ logs_sorted.len() } </td>
+                            </tr>
+                        </table>
+                        <ul class="nav nav-tabs" role="tablist">
+                            { for wing_tabs}
+                        </ul>
+                        <div class="tab-content" id="wing-tables">
+                        { for wing_tables }
+                        </div>
                     </div>
                 }
             });
             html! {
                 <div class="overflow-auto">
-                    <div class="container mt-2">
+                    <div class="container mt-2" style="max-width: max-content">
                 { for days }
                 </div>
                 </div>

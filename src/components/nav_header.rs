@@ -31,11 +31,11 @@ fn nav_router_item(NavRouterItemProps { to, text }: &NavRouterItemProps) -> Html
 #[function_component(NavHeader)]
 pub fn nav_header() -> Html {
     html!(
-        <NavBar class="navbar-expand-lg navbar-dark btn-primary" expanded={true}>
-        <NavRouterItem text="Bosses" to={Route::Home} />
-        <NavRouterItem text="Builds" to={Route::Builds}/>
-        <NavRouterItem text="Timeline" to={Route::Timeline}/>
-        <NavRouterItem text="Import Logs" to={Route::Import}/>
+        <NavBar nav_id={"main-nav"} class="navbar-expand-lg navbar-dark bg-primary" expanded={true}>
+            <NavRouterItem text="Bosses" to={Route::Home} />
+            <NavRouterItem text="Builds" to={Route::Builds}/>
+            <NavRouterItem text="Timeline" to={Route::Timeline}/>
+            <NavRouterItem text="Import Logs" to={Route::Import}/>
         </NavBar>
     )
 }
