@@ -1,12 +1,14 @@
 use std::cmp::{max, min};
 use std::collections::HashMap;
 
-use chrono::{DateTime, Datelike, Duration, NaiveDate};
+use chrono::{DateTime, Datelike, NaiveDate};
 use elite_insight_json::gw2_data;
 use yew::prelude::*;
-use yew_bootstrap::component::Spinner;
+use yew_bootstrap::component::{Accordion, AccordionItem, Spinner};
 use yew_bootstrap::util::Color as BTSColor;
 
+use crate::components::custom_header_accordion::{CustomHeaderAccordion, CustomHeaderAccordionItem};
+use crate::components::pie_chart::PieChart;
 use crate::indexed_db_binding;
 use crate::short_log_data::{ShortLogData, ShortLogInfo};
 
@@ -127,14 +129,22 @@ impl Component for Timeline {
                         }
                     }
                 );
-                html! {
-                    <div>
-                        <span style="line-height:16px;display:inline-block;">
+                let chart_data: Vec<_> = wing_data.iter().map(|(wing, (start, end, _))| {
+                    let color = WING_COLORS[*wing as usize].to_owned();
+                    let data = (*end - start).num_seconds() as f64;
+                    (color, data)
+                }).collect();
+                html_nested! {
+                    <CustomHeaderAccordionItem header={html!{
+                        <>
+                        <span style="line-height:16px;display:inline-block;margin-right:5px">
                         { date.format("%d.").to_string()}
                         <br/>
                         { date.format("%m.").to_string()}
                         </span>
-                        { for logs_html}
+                            { for logs_html} 
+                            </>
+                        }}>
                         <table>
                             <tr>
                                 <td>{ "Start" }</td>
@@ -150,19 +160,22 @@ impl Component for Timeline {
                                 <td>{ logs_sorted.len() } </td>
                             </tr>
                         </table>
+                        <PieChart data={chart_data}/>
                         <ul class="nav nav-tabs" role="tablist">
                             { for wing_tabs}
                         </ul>
                         <div class="tab-content" id="wing-tables">
                         { for wing_tables }
                         </div>
-                    </div>
+                    </CustomHeaderAccordionItem>
                 }
             });
             html! {
                 <div class="overflow-auto">
                     <div class="container mt-2" style="max-width: max-content">
-                { for days }
+                    <CustomHeaderAccordion id={format!("extra-data")}>
+                    { for days }
+                    </CustomHeaderAccordion>
                 </div>
                 </div>
             }

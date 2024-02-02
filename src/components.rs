@@ -6,3 +6,5 @@ mod dist_viz;
 pub mod nav_header;
 pub mod player_icon;
 pub mod table_v2;
+pub mod pie_chart;
+pub mod custom_header_accordion;

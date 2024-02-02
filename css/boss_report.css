@@ -294,4 +294,8 @@ button.close:not(:disabled):not(.disabled):focus, button.close:not(:disabled):no
     padding-left: 0.25rem; 
 }
 
+/* accordion header text color */
+.accordion-button:not(.collapsed) {
+    color: #212529 !important;
+}
 
