@@ -283,7 +283,7 @@ impl Component for BossDetails {
                 ctx.link().send_future(async move {
                     const USE_IDB_INDEX: bool = true;
                     const SUCCESS_ONLY: bool = true;
-                    let indexed_db = indexed_db_binding::load_indexed_db().await;
+                    let indexed_db = indexed_db_binding::load_indexed_db().await.unwrap();
                     let mut data = BossLogsData {
                         encounter_name: boss.name.clone(),
                         failed_logs: vec![],

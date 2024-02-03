@@ -4,10 +4,12 @@ use std::collections::HashMap;
 use chrono::{DateTime, Datelike, NaiveDate};
 use elite_insight_json::gw2_data;
 use yew::prelude::*;
-use yew_bootstrap::component::{Accordion, AccordionItem, Spinner};
+use yew_bootstrap::component::Spinner;
 use yew_bootstrap::util::Color as BTSColor;
 
-use crate::components::custom_header_accordion::{CustomHeaderAccordion, CustomHeaderAccordionItem};
+use crate::components::custom_header_accordion::{
+    CustomHeaderAccordion, CustomHeaderAccordionItem,
+};
 use crate::components::pie_chart::PieChart;
 use crate::indexed_db_binding;
 use crate::short_log_data::{ShortLogData, ShortLogInfo};
@@ -142,7 +144,7 @@ impl Component for Timeline {
                         <br/>
                         { date.format("%m.").to_string()}
                         </span>
-                            { for logs_html} 
+                            { for logs_html}
                             </>
                         }}>
                         <table>
@@ -184,7 +186,7 @@ impl Component for Timeline {
     fn rendered(&mut self, ctx: &Context<Self>, first_render: bool) {
         if first_render {
             ctx.link().send_future(async move {
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = indexed_db_binding::load_indexed_db().await.unwrap();
                 let logs = indexed_db_binding::get_logs_filtered_grouped(
                     &indexed_db,
                     |log: &ShortLogData| {

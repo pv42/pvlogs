@@ -1,6 +1,9 @@
 use std::rc::Rc;
 
-use yew::{classes, function_component, html, AttrValue, Children, ChildrenWithProps, Classes, Html, Properties};
+use yew::{
+    classes, function_component, html, AttrValue, Children, ChildrenWithProps, Classes, Html,
+    Properties,
+};
 
 #[derive(Properties, Clone, PartialEq)]
 struct CustomHeaderAccordionHeaderProps {
@@ -22,19 +25,19 @@ struct CustomHeaderAccordionHeaderProps {
 
     /// If the associated accordion collapse is open
     #[prop_or_default]
-    expanded: bool
+    expanded: bool,
 }
 
 #[function_component(CustomHeaderAccordionHeader)]
 fn custom_header_accordion_header(props: &CustomHeaderAccordionHeaderProps) -> Html {
-    html! { 
+    html! {
         <h2 class="accordion-header" id={props.heading_id.clone()}>
             <button
-                class={props.button_classes.clone()} 
-                type="button" 
-                data-bs-toggle="collapse" 
-                data-bs-target={format!("#{}", props.collapse_id)} 
-                aria-expanded={props.expanded.to_string()} 
+                class={props.button_classes.clone()}
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target={format!("#{}", props.collapse_id)}
+                aria-expanded={props.expanded.to_string()}
                 aria-controls={props.collapse_id.clone()}
             >
                 { props.title.clone() }
@@ -70,7 +73,6 @@ struct CustomHeaderAccordionCollapseProps {
     children: Children,
 }
 
-
 #[function_component(CustomHeaderAccordionCollapse)]
 fn custom_header_accordion_collapse(props: &CustomHeaderAccordionCollapseProps) -> Html {
     if props.stay_open {
@@ -78,7 +80,7 @@ fn custom_header_accordion_collapse(props: &CustomHeaderAccordionCollapseProps) 
             <div id={props.collapse_id.clone()} class={props.class.clone()} aria-labelledby={props.heading_id.clone()}>
                 { for props.children.iter() }
             </div>
-        }
+        };
     }
     html! {
         <div id={props.collapse_id.clone()} class={props.class.clone()} aria-labelledby={props.heading_id.clone()} data-bs-parent={format!("#{}", props.parent_id)}>
@@ -119,8 +121,8 @@ pub fn custom_header_accordion_item(props: &CustomHeaderAccordionItemProps) -> H
     let heading_id = format!("{}-heading-{}", props.parent_id, props.item_id);
     let collapse_id = format!("{}-collapse-{}", props.parent_id, props.item_id);
 
-    let mut button_classes = classes!("accordion-button","pt-1", "pb-1");
-    let mut collapse_classes = classes!("accordion-collapse",  "collapse");
+    let mut button_classes = classes!("accordion-button", "pt-1", "pb-1");
+    let mut collapse_classes = classes!("accordion-collapse", "collapse");
 
     // TODO: Maybe hook up the `expanded` property to some state depending on `stay_open`
     //
@@ -128,7 +130,7 @@ pub fn custom_header_accordion_item(props: &CustomHeaderAccordionItemProps) -> H
     // However as it currently is, users may be able to set this on multiple items at once
     // This is probably fine during initial page load since they can be closed individually
     // But it acts weird if an end-user were to open another item as it would close all of them unless `stay_open` is true
-    // 
+    //
     // Additionally if some other part of the page is setup to use state to open an item
     // This will cause 2 items to be open at once even if the `stay_open` flag is false
     // There's no real harm putting the closing of accordion items on the user, but it would be nice if there were
@@ -145,17 +147,17 @@ pub fn custom_header_accordion_item(props: &CustomHeaderAccordionItemProps) -> H
         <div class="accordion-item">
             <h2 id={heading_id.clone()} class="accordion-header">
             <button
-                class={button_classes} 
-                type="button" 
-                data-bs-toggle="collapse" 
-                data-bs-target={format!("#{}", collapse_id)} 
-                aria-expanded={props.expanded.to_string()} 
+                class={button_classes}
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target={format!("#{}", collapse_id)}
+                aria-expanded={props.expanded.to_string()}
                 aria-controls={collapse_id.clone()}
             >
             { props.header.clone() }
             </button>
             </h2>
-            //<CustomHeaderAccordionHeader 
+            //<CustomHeaderAccordionHeader
             //    title={props.title.clone()}
             //    heading_id={heading_id.clone()}
             //    button_classes={button_classes}
@@ -177,7 +179,6 @@ pub fn custom_header_accordion_item(props: &CustomHeaderAccordionItemProps) -> H
     }
 }
 
-
 /// # Properties of [Accordion]
 #[derive(Properties, Clone, PartialEq)]
 pub struct CustomHeaderAccordionProps {
@@ -197,7 +198,6 @@ pub struct CustomHeaderAccordionProps {
     #[prop_or_default]
     pub children: ChildrenWithProps<CustomHeaderAccordionItem>,
 }
-
 
 #[function_component(CustomHeaderAccordion)]
 pub fn custom_header_accordion(props: &CustomHeaderAccordionProps) -> Html {

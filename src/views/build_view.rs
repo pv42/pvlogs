@@ -90,7 +90,7 @@ impl Component for BuildView {
         if selected_boss.is_some() {
             ctx.link().send_future(async move {
                 let selected_boss = selected_boss.clone();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = indexed_db_binding::load_indexed_db().await.unwrap();
                 let build_guesser = BuildGuesser::new();
                 let logs = indexed_db_binding::get_logs_for_boss(
                     &indexed_db,

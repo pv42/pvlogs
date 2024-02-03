@@ -12,14 +12,14 @@ use indexed_db_futures::request::{IdbOpenDbRequestLike, OpenDbRequest};
 use indexed_db_futures::{IdbDatabase, IdbKeyPath, IdbQuerySource, IdbVersionChangeEvent};
 
 use wasm_bindgen::JsValue;
-use web_sys::IdbIndexParameters;
 use web_sys::IdbTransactionMode::{Readonly, Readwrite};
+use web_sys::{DomException, IdbIndexParameters};
 
 const STORE_NAME: &str = "logs";
 const DB_NAME: &str = "LogsData";
 const DB_VERSION: u32 = 9;
 
-pub async fn load_indexed_db() -> IdbDatabase {
+pub async fn load_indexed_db() -> Result<IdbDatabase, DomException> {
     let mut db_req: OpenDbRequest = IdbDatabase::open_u32(DB_NAME, DB_VERSION).unwrap();
     db_req.set_on_upgrade_needed(Some(
         |event: &IdbVersionChangeEvent| -> Result<(), JsValue> {
@@ -45,38 +45,31 @@ pub async fn load_indexed_db() -> IdbDatabase {
             Ok(())
         },
     ));
-    return db_req.into_future().await.unwrap();
+    return db_req.into_future().await;
 }
 
-pub fn add_log_data<T>(db: &IdbDatabase, url: &str, value: &T)
+pub fn add_log_data<T>(db: &IdbDatabase, url: &str, value: &T) -> Result<(), DomException>
 where
     T: ?Sized + serde::Serialize,
 {
-    let transaction = db
-        .transaction_on_one_with_mode(STORE_NAME, Readwrite)
-        .unwrap();
-    let store = transaction.object_store(STORE_NAME).unwrap();
+    let transaction = db.transaction_on_one_with_mode(STORE_NAME, Readwrite)?;
+    let store = transaction.object_store(STORE_NAME)?;
     let js_value = <JsValue as JsValueSerdeExt>::from_serde(&value).unwrap();
     let key = url.split("dps.report/").last().unwrap();
-    store.put_key_val_owned(key, &js_value).unwrap();
+    store.put_key_val_owned(key, &js_value)?;
+    Ok(())
 }
 
-pub async fn has_log_data(db: &IdbDatabase, url: &str) -> bool {
-    let transaction = db
-        .transaction_on_one_with_mode(STORE_NAME, Readonly)
-        .unwrap();
-    let store = transaction.object_store(STORE_NAME).unwrap();
+pub async fn has_log_data(db: &IdbDatabase, url: &str) -> Result<bool, DomException> {
+    let transaction = db.transaction_on_one_with_mode(STORE_NAME, Readonly)?;
+    let store = transaction.object_store(STORE_NAME)?;
     let key = url.split("dps.report/").last().unwrap();
     let result = store
-        .open_cursor_with_range(&JsValue::from_str(key))
-        .unwrap()
-        .await;
+        .open_cursor_with_range(&JsValue::from_str(key))?
+        .await?;
     match result {
-        Ok(option) => match option {
-            None => false,
-            Some(_) => true,
-        },
-        Err(..) => false,
+        None => Ok(false),
+        Some(_) => Ok(true),
     }
 }
 

@@ -94,7 +94,11 @@ async fn import_logs(
             processed_logs: processed,
             imported_logs: imported,
         }));
-        if !(indexed_db_binding::has_log_data(&indexed_db, &log_url).await) || reprocess {
+        if !(indexed_db_binding::has_log_data(&indexed_db, &log_url)
+            .await
+            .unwrap())
+            || reprocess
+        {
             let (ok, err_msg) = import_to_idb(&indexed_db, &log_url, &build_guesser).await;
             if ok {
                 imported += 1;
@@ -183,7 +187,7 @@ impl Component for ImportView {
                 let file_ws = web_sys::File::from(file);
                 let file_gloo = gloo_file::File::from(file_ws);
                 let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = indexed_db_binding::load_indexed_db().await.unwrap();
                 //let build_guesser = BuildGuesser::new();
                 let mut logs_to_load = vec![];
                 let lmc: LogManagerCache = serde_json::from_str(&string).unwrap();
@@ -224,7 +228,7 @@ impl Component for ImportView {
                     .into_iter()
                     .filter(|url| encounter_sids.contains(url.split("_").last().unwrap()))
                     .collect();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = indexed_db_binding::load_indexed_db().await.unwrap();
                 import_logs(&indexed_db, urls, link, false).await;
             })
         });
@@ -232,7 +236,7 @@ impl Component for ImportView {
             let link = link3.clone();
             link.send_message(ImportViewMessage::ImportStart);
             wasm_bindgen_futures::spawn_local(async move {
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = indexed_db_binding::load_indexed_db().await.unwrap();
                 let mut all_urls = Vec::new();
                 for encounter in elite_insight_json::gw2_data::get_encounters() {
                     let incl = match encounter.wing {
@@ -285,7 +289,7 @@ impl Component for ImportView {
                     .into_iter()
                     .filter(|url| encounter_sids.contains(url.split("_").last().unwrap()))
                     .collect();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = indexed_db_binding::load_indexed_db().await.unwrap();
                 import_logs(&indexed_db, urls, link, false).await;
             })
         });
@@ -300,7 +304,7 @@ impl Component for ImportView {
                 let file_gloo = gloo_file::File::from(file_ws);
                 let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
                 let logs: HashMap<String, ShortLogData> = serde_json::from_str(&string).unwrap();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = indexed_db_binding::load_indexed_db().await.unwrap();
                 let total = logs.len() as u32;
                 let mut processed = 0;
                 let mut imported = 0;
@@ -311,7 +315,10 @@ impl Component for ImportView {
                         processed_logs: processed,
                         imported_logs: imported,
                     }));
-                    if !(indexed_db_binding::has_log_data(&indexed_db, &log_url).await) || reprocess
+                    if !(indexed_db_binding::has_log_data(&indexed_db, &log_url)
+                        .await
+                        .unwrap())
+                        || reprocess
                     {
                         indexed_db_binding::add_log_data(&indexed_db, &log_url, &data);
                         imported += 1;
@@ -327,7 +334,7 @@ impl Component for ImportView {
         let export_callback = Callback::from(move |_| {
             let link = link6.clone();
             link.send_future(async {
-                let db = indexed_db_binding::load_indexed_db().await;
+                let db = indexed_db_binding::load_indexed_db().await.unwrap();
                 let data = indexed_db_binding::get_all_data(&db).await.unwrap();
                 ImportViewMessage::ExportDataMessage(data)
             });
