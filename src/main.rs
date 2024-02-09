@@ -465,10 +465,11 @@ fn kerchu_sab_bombs() {
                 .unwrap()
                 .inch_to_pixel
                 .clone();
-            for event in &ei_json
+            for event in ei_json
                 .get_mechanic_by_name("Timed Bomb")
                 .unwrap()
                 .mechanics_data
+                .iter()
             {
                 if event.get_time().num_seconds() < 5 {
                     continue; // skip 1st bomb
@@ -585,7 +586,7 @@ fn print_profs() {
     for (_, lml) in lmc.logs_by_filename {
         if let Some(url) = lml.dps_report_ei_upload.url {
             if let Some(data) = get_ei_data_cached(&url) {
-                for player in data.players {
+                for player in data.players.iter() {
                     if !profs.contains(&player.profession) {
                         profs.insert(player.profession.clone());
                         println!("{:?}", player.profession);

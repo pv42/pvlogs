@@ -262,7 +262,7 @@ impl PartialEq for ShortLogInfo {
 }
 
 fn get_uptime_by_phases(
-    phases: &Vec<EIPhase>,
+    phases: &[EIPhase],
     dps_phase_names: Vec<&str>,
     buff_id: i64,
     player: &EIPlayer,
@@ -362,7 +362,7 @@ pub fn generate_short_log_data(
         _ => {}
     }
     let mut processed_accounts = HashSet::new();
-    for player in &ei_data.players {
+    for player in ei_data.players.iter() {
         if processed_accounts.contains(&player.account()) {
             log!(
                 "Found multiple players for account",
@@ -449,6 +449,7 @@ fn get_top_players_by_mechanic(
             mechanic_counts.contains_key(player.name())
                 && mechanic_counts.get(player.name()).unwrap() >= &min_count
         })
+        .cloned()
         .collect::<Vec<EIPlayer>>();
     players_filtered.sort_by(|p1, p2| {
         mechanic_counts
@@ -468,9 +469,9 @@ fn get_top_players_by_mechanic(
 fn get_toughness_tanks(ei_data: &EliteInsightData, count: usize) -> Vec<EIPlayer> {
     let mut toughness_players = ei_data
         .players
-        .clone()
         .into_iter()
         .filter(|player| player.toughness_rank() > 0 && player.friendly_npc != Some(true))
+        .cloned()
         .collect::<Vec<EIPlayer>>();
     toughness_players.sort_by(|p1, p2| p2.toughness_rank().cmp(&p1.toughness_rank()));
     let last = min(count, toughness_players.len());

@@ -18,7 +18,7 @@ use crate::builds::{BuildGuesser, PlayerBuildData};
 use crate::components::build_table::BuildTable;
 use crate::components::player_icon::PlayerIcon;
 use crate::components::table_v2::{TableColAlignment, TableHeaderEntry, TableV2};
-use crate::indexed_db_binding;
+use crate::indexed_db_binding::IdbHandle;
 use crate::short_log_data::{ShortLogData, ShortLogInfo, ShortLogPlayer};
 use elite_insight_json::gw2_data;
 use elite_insight_json::gw2_data::{DamageModID, GW2Encounter, GW2SkillID};
@@ -283,15 +283,14 @@ impl Component for BossDetails {
                 ctx.link().send_future(async move {
                     const USE_IDB_INDEX: bool = true;
                     const SUCCESS_ONLY: bool = true;
-                    let indexed_db = indexed_db_binding::load_indexed_db().await;
+                    let indexed_db = IdbHandle::open().await;
                     let mut data = BossLogsData {
                         encounter_name: boss.name.clone(),
                         failed_logs: vec![],
                         successful_logs: vec![],
                     };
-                    data.successful_logs =
-                        indexed_db_binding::get_logs_for_boss::<ShortLogData, ShortLogInfo>(
-                            &indexed_db,
+                    data.successful_logs = indexed_db
+                        .get_logs_for_boss::<ShortLogData, ShortLogInfo>(
                             &boss.name_id,
                             |log_id, data| ShortLogInfo {
                                 url: format!("https://dps.report/{}", log_id),

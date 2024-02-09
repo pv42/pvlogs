@@ -292,6 +292,7 @@ impl BuildGuesser {
             ),
             PlayerBuildData::new("Condi Renegade", "Renegade", Condi),
             PlayerBuildData::new_complex("Quickherald", "Herald", false, true, Power, vec![]),
+            PlayerBuildData::new_complex("Condi Quickherald", "Herald", false, true, Condi, vec![]),
             PlayerBuildData::new("Power Herald", "Herald", Power),
             PlayerBuildData::new("Power Vindicator", "Vindicator", Power),
             PlayerBuildData::new_heal("Heal Tempest", "Tempest", true, false),

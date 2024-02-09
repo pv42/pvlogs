@@ -11,7 +11,7 @@ use crate::components::boss_details::get_color_from_gradient;
 use crate::components::table_v2::TableColAlignment;
 use crate::components::table_v2::TableHeaderEntry;
 use crate::components::table_v2::TableV2;
-use crate::indexed_db_binding;
+use crate::indexed_db_binding::IdbHandle;
 use crate::short_log_data::ShortLogInfo;
 use crate::views::boss_view::BossesNav2;
 use elite_insight_json::ei_dto::ei_data_types::EIWeaponType;
@@ -90,28 +90,26 @@ impl Component for BuildView {
         if selected_boss.is_some() {
             ctx.link().send_future(async move {
                 let selected_boss = selected_boss.clone();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
-                let build_guesser = BuildGuesser::new();
-                let logs = indexed_db_binding::get_logs_for_boss(
-                    &indexed_db,
-                    &selected_boss.unwrap().name_id,
-                    |log_id, data| ShortLogInfo {
-                        url: format!("https://dps.report/{}", log_id),
-                        data,
-                    },
-                )
-                .await
-                .unwrap_or(Vec::new())
-                .into_iter()
-                .filter(|log| {
-                    for player in &log.data.players {
-                        if player.build_hash == build.hash {
-                            return true;
+                let indexed_db = IdbHandle::open().await;
+                let logs = indexed_db
+                    .get_logs_for_boss(&selected_boss.unwrap().name_id, |log_id, data| {
+                        ShortLogInfo {
+                            url: format!("https://dps.report/{}", log_id),
+                            data,
                         }
-                    }
-                    return false;
-                })
-                .collect();
+                    })
+                    .await
+                    .unwrap_or(Vec::new())
+                    .into_iter()
+                    .filter(|log| {
+                        for player in &log.data.players {
+                            if player.build_hash == build.hash {
+                                return true;
+                            }
+                        }
+                        return false;
+                    })
+                    .collect();
                 BuildViewMessage::LogsLoadedMsg { 0: logs }
             });
         }

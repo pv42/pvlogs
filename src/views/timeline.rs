@@ -7,9 +7,11 @@ use yew::prelude::*;
 use yew_bootstrap::component::{Accordion, AccordionItem, Spinner};
 use yew_bootstrap::util::Color as BTSColor;
 
-use crate::components::custom_header_accordion::{CustomHeaderAccordion, CustomHeaderAccordionItem};
+use crate::components::custom_header_accordion::{
+    CustomHeaderAccordion, CustomHeaderAccordionItem,
+};
 use crate::components::pie_chart::PieChart;
-use crate::indexed_db_binding;
+use crate::indexed_db_binding::{self, IdbHandle};
 use crate::short_log_data::{ShortLogData, ShortLogInfo};
 
 pub struct TimelineMessage {
@@ -110,11 +112,12 @@ impl Component for Timeline {
                 });
                 let wing_tables = wing_data.iter().map(|(wing, (_start, _end, logs))| {
                         let logs_rows = logs.iter().map(|log| {
+                            let boss_name = gw2_data::get_encounter_by_id(&log.data.boss_id).map(|e| e.name).unwrap_or_else(||log.data.boss_id.clone());
                             let mins = log.data.get_duration().num_minutes();
                             let secs = ((log.data.get_duration().num_milliseconds() % 60000) as f64) / 1000.0;
                             html! {
                                 <tr>
-                                    <td>{log.data.boss_id.clone()}</td>
+                                    <td>{boss_name}</td>
                                     <td>{ format!("{mins}:{secs:05.2}")}</td>
                                     <td><a href={log.url.clone()}>{"Log"}</a></td>
                                 </tr>
@@ -137,13 +140,13 @@ impl Component for Timeline {
                 html_nested! {
                     <CustomHeaderAccordionItem header={html!{
                         <>
-                        <span style="line-height:16px;display:inline-block;margin-right:5px">
-                        { date.format("%d.").to_string()}
-                        <br/>
-                        { date.format("%m.").to_string()}
-                        </span>
-                            { for logs_html} 
-                            </>
+                            <span style="line-height:16px;display:inline-block;margin-right:5px">
+                                { date.format("%d.").to_string()}
+                                <br/>
+                                { date.format("%m.").to_string()}
+                            </span>
+                            { for logs_html}
+                        </>
                         }}>
                         <table>
                             <tr>
@@ -184,24 +187,24 @@ impl Component for Timeline {
     fn rendered(&mut self, ctx: &Context<Self>, first_render: bool) {
         if first_render {
             ctx.link().send_future(async move {
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
-                let logs = indexed_db_binding::get_logs_filtered_grouped(
-                    &indexed_db,
-                    |log: &ShortLogData| {
-                        let log_date = log.date();
-                        log_date.year() >= 2023
-                            && gw2_data::get_encounter_by_id(&log.boss_id)
-                                .map(|log| log.wing)
-                                .unwrap_or(11)
-                                <= 10
-                    },
-                    |log_id, data| ShortLogInfo {
-                        url: format!("https://dps.report/{}", log_id),
-                        data,
-                    },
-                    |log| log.date(),
-                )
-                .await;
+                let indexed_db = IdbHandle::open().await;
+                let logs = indexed_db
+                    .get_logs_filtered_grouped(
+                        |log: &ShortLogData| {
+                            let log_date = log.date();
+                            log_date.year() >= 2023
+                                && gw2_data::get_encounter_by_id(&log.boss_id)
+                                    .map(|log| log.wing)
+                                    .unwrap_or(11)
+                                    <= 10
+                        },
+                        |log_id, data| ShortLogInfo {
+                            url: format!("https://dps.report/{}", log_id),
+                            data,
+                        },
+                        |log| log.date(),
+                    )
+                    .await;
                 TimelineMessage {
                     logs: logs.unwrap(),
                 }

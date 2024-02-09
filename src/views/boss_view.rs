@@ -1,7 +1,6 @@
-use chrono::{Date, NaiveDate, TimeZone, Utc};
+use chrono::NaiveDate;
 use gloo_console::log;
 use wasm_bindgen::JsCast;
-use wasm_bindgen::JsValue;
 use yew::prelude::*;
 use yew_bootstrap::component::Button;
 use yew_bootstrap::component::ButtonGroup;
@@ -31,8 +30,8 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
     });
 
     let date_filters = use_state(|| LogDateFilter {
-        date_after: NaiveDate::from_ymd(2000, 1, 1),
-        date_before: NaiveDate::from_ymd(2100, 12, 31),
+        date_after: NaiveDate::from_ymd_opt(2000, 1, 1).unwrap(),
+        date_before: NaiveDate::from_ymd_opt(2100, 12, 31).unwrap(),
     });
     let mode_filters = use_state(|| LogModeFilter {
         allow_cm: true,
@@ -88,8 +87,8 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         let date_filters = date_filters.clone();
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
-                date_after: NaiveDate::from_ymd(2021, 1, 1),
-                date_before: NaiveDate::from_ymd(2021, 12, 31),
+                date_after: NaiveDate::from_ymd_opt(2021, 1, 1).unwrap(),
+                date_before: NaiveDate::from_ymd_opt(2021, 12, 31).unwrap(),
             });
         })
     };
@@ -97,8 +96,8 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         let date_filters = date_filters.clone();
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
-                date_after: NaiveDate::from_ymd(2022, 1, 1),
-                date_before: NaiveDate::from_ymd(2022, 12, 31),
+                date_after: NaiveDate::from_ymd_opt(2022, 1, 1).unwrap(),
+                date_before: NaiveDate::from_ymd_opt(2022, 12, 31).unwrap(),
             });
         })
     };
@@ -106,8 +105,8 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         let date_filters = date_filters.clone();
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
-                date_after: NaiveDate::from_ymd(2023, 1, 1),
-                date_before: NaiveDate::from_ymd(2023, 12, 31),
+                date_after: NaiveDate::from_ymd_opt(2023, 1, 1).unwrap(),
+                date_before: NaiveDate::from_ymd_opt(2023, 12, 31).unwrap(),
             });
         })
     };
@@ -115,8 +114,8 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         let date_filters = date_filters.clone();
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
-                date_after: NaiveDate::from_ymd(2024, 1, 1),
-                date_before: NaiveDate::from_ymd(2024, 12, 31),
+                date_after: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+                date_before: NaiveDate::from_ymd_opt(2024, 12, 31).unwrap(),
             });
         })
     };
@@ -124,8 +123,8 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         let date_filters = date_filters.clone();
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
-                date_after: NaiveDate::from_ymd(2017, 9, 22),
-                date_before: NaiveDate::from_ymd(2022, 2, 27),
+                date_after: NaiveDate::from_ymd_opt(2017, 9, 22).unwrap(),
+                date_before: NaiveDate::from_ymd_opt(2022, 2, 27).unwrap(),
             });
         })
     };
@@ -133,8 +132,8 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         let date_filters = date_filters.clone();
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
-                date_after: NaiveDate::from_ymd(2022, 2, 28),
-                date_before: NaiveDate::from_ymd(2023, 8, 21),
+                date_after: NaiveDate::from_ymd_opt(2022, 2, 28).unwrap(),
+                date_before: NaiveDate::from_ymd_opt(2023, 8, 21).unwrap(),
             });
         })
     };
@@ -142,8 +141,8 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         let date_filters = date_filters.clone();
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
-                date_after: NaiveDate::from_ymd(2023, 8, 22),
-                date_before: NaiveDate::from_ymd(2100, 12, 31),
+                date_after: NaiveDate::from_ymd_opt(2023, 8, 22).unwrap(),
+                date_before: NaiveDate::from_ymd_opt(2100, 12, 31).unwrap(),
             });
         })
     };
@@ -151,8 +150,8 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         let date_filters = date_filters.clone();
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
-                date_after: NaiveDate::from_ymd(2000, 1, 1),
-                date_before: NaiveDate::from_ymd(2100, 12, 31),
+                date_after: NaiveDate::from_ymd_opt(2000, 1, 1).unwrap(),
+                date_before: NaiveDate::from_ymd_opt(2100, 12, 31).unwrap(),
             });
         })
     };

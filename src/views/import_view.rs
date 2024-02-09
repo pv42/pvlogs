@@ -5,7 +5,6 @@ use gloo_console::{error, log};
 use gloo_file::{Blob, ObjectUrl};
 use gloo_net::http::Request;
 use gloo_utils::document;
-use indexed_db_futures::IdbDatabase;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 use yew::html::Scope;
@@ -14,7 +13,7 @@ use yew_bootstrap::component::Button;
 
 use crate::builds::BuildGuesser;
 use crate::components::check_box::CheckBox;
-use crate::indexed_db_binding;
+use crate::indexed_db_binding::IdbHandle;
 use crate::short_log_data::{generate_short_log_data, ShortLogData};
 use crate::views::import_view::GetEIError::{DPSReportError, GlooNetError, SerdeError};
 use crate::views::import_view::ImportState::Initial;
@@ -79,7 +78,7 @@ pub struct ImportViewProps {
 }
 
 async fn import_logs(
-    indexed_db: &IdbDatabase,
+    indexed_db: &IdbHandle,
     urls: Vec<String>,
     link: Scope<ImportView>,
     reprocess: bool,
@@ -94,12 +93,10 @@ async fn import_logs(
             processed_logs: processed,
             imported_logs: imported,
         }));
-        if !(indexed_db_binding::has_log_data(&indexed_db, &log_url).await) || reprocess {
-            let (ok, err_msg) = import_to_idb(&indexed_db, &log_url, &build_guesser).await;
-            if ok {
-                imported += 1;
-            } else {
-                link.send_message(ImportViewMessage::ImportErrorMessage(err_msg));
+        if !(indexed_db.has_log_data(&log_url).await) || reprocess {
+            match import_to_idb(&indexed_db, &log_url, &build_guesser).await {
+                Ok(_) => imported += 1,
+                Err(err_msg) => link.send_message(ImportViewMessage::ImportErrorMessage(err_msg)),
             }
         }
         processed += 1;
@@ -121,7 +118,7 @@ impl Component for ImportView {
             imported_logs: 0,
             state: Initial,
             //dps_report_user_token: "".to_string()
-            import_error_text: "".to_string(),
+            import_error_text: String::default(),
         };
     }
 
@@ -151,7 +148,6 @@ impl Component for ImportView {
                 false // update with other msg anyways
             }
             ImportViewMessage::ExportDataMessage(data) => {
-                let window = web_sys::window().unwrap();
                 let a = document().create_element("a").unwrap();
                 let blob_data = serde_json::to_string(&data).unwrap();
                 let blob = Blob::new_with_options(blob_data.as_str(), Some("application/json"));
@@ -183,7 +179,7 @@ impl Component for ImportView {
                 let file_ws = web_sys::File::from(file);
                 let file_gloo = gloo_file::File::from(file_ws);
                 let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = IdbHandle::open().await;
                 //let build_guesser = BuildGuesser::new();
                 let mut logs_to_load = vec![];
                 let lmc: LogManagerCache = serde_json::from_str(&string).unwrap();
@@ -224,7 +220,7 @@ impl Component for ImportView {
                     .into_iter()
                     .filter(|url| encounter_sids.contains(url.split("_").last().unwrap()))
                     .collect();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = IdbHandle::open().await;
                 import_logs(&indexed_db, urls, link, false).await;
             })
         });
@@ -232,31 +228,30 @@ impl Component for ImportView {
             let link = link3.clone();
             link.send_message(ImportViewMessage::ImportStart);
             wasm_bindgen_futures::spawn_local(async move {
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = IdbHandle::open().await;
                 let mut all_urls = Vec::new();
                 for encounter in elite_insight_json::gw2_data::get_encounters() {
                     let incl = match encounter.wing {
                         //1 => true,
                         //2 => true,
-                        3 => true,
+                        //3 => true,
                         //4 => true,
                         //5 => true,
                         //6 => true,
                         //7 => true,
                         //8 => true,
-                        //9 => true,
+                        9 => true,
                         _ => false,
                     };
                     if !incl {
                         continue;
                     }
-                    let mut urls = indexed_db_binding::get_logs_for_boss::<ShortLogData, String>(
-                        &indexed_db,
-                        &encounter.name_id,
-                        |key, _| format!("https://dps.report/{}", key),
-                    )
-                    .await
-                    .unwrap_or(Vec::new());
+                    let mut urls = indexed_db
+                        .get_logs_for_boss::<ShortLogData, String>(&encounter.name_id, |key, _| {
+                            format!("https://dps.report/{}", key)
+                        })
+                        .await
+                        .unwrap_or(Vec::new());
                     all_urls.append(&mut urls);
                 }
                 import_logs(&indexed_db, all_urls, link, true).await;
@@ -285,7 +280,7 @@ impl Component for ImportView {
                     .into_iter()
                     .filter(|url| encounter_sids.contains(url.split("_").last().unwrap()))
                     .collect();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = IdbHandle::open().await;
                 import_logs(&indexed_db, urls, link, false).await;
             })
         });
@@ -300,7 +295,7 @@ impl Component for ImportView {
                 let file_gloo = gloo_file::File::from(file_ws);
                 let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
                 let logs: HashMap<String, ShortLogData> = serde_json::from_str(&string).unwrap();
-                let indexed_db = indexed_db_binding::load_indexed_db().await;
+                let indexed_db = IdbHandle::open().await;
                 let total = logs.len() as u32;
                 let mut processed = 0;
                 let mut imported = 0;
@@ -311,9 +306,8 @@ impl Component for ImportView {
                         processed_logs: processed,
                         imported_logs: imported,
                     }));
-                    if !(indexed_db_binding::has_log_data(&indexed_db, &log_url).await) || reprocess
-                    {
-                        indexed_db_binding::add_log_data(&indexed_db, &log_url, &data);
+                    if !(indexed_db.has_log_data(&log_url).await) || reprocess {
+                        indexed_db.add_log_data(&log_url, &data);
                         imported += 1;
                     }
                     processed += 1;
@@ -327,8 +321,8 @@ impl Component for ImportView {
         let export_callback = Callback::from(move |_| {
             let link = link6.clone();
             link.send_future(async {
-                let db = indexed_db_binding::load_indexed_db().await;
-                let data = indexed_db_binding::get_all_data(&db).await.unwrap();
+                let db = IdbHandle::open().await;
+                let data = db.get_all_logs_data().await.unwrap();
                 ImportViewMessage::ExportDataMessage(data)
             });
         });
@@ -503,24 +497,21 @@ async fn get_lm_cache() -> LogManagerCache {
 }
 
 async fn import_to_idb(
-    indexed_db: &IdbDatabase,
+    indexed_db: &IdbHandle,
     log_url: &String,
     build_guesser: &BuildGuesser,
-) -> (bool, String) {
+) -> Result<(), String> {
     let ei_data = get_ei_data(log_url.as_str()).await;
     match ei_data {
         Ok(ei_data) => {
             let boss_id = log_url.split("_").last().unwrap();
             let sld = generate_short_log_data(&ei_data, boss_id, build_guesser);
-            indexed_db_binding::add_log_data(indexed_db, log_url, &sld);
-            (true, "".to_string())
+            indexed_db.add_log_data(log_url, &sld);
+            Ok(())
         }
         Err(err) => {
             error!("Could not add ", log_url, err.to_string());
-            (
-                false,
-                format!("Could not add {}: {}", log_url, err.to_string()),
-            )
+            Err(format!("Could not add {}: {}", log_url, err.to_string()))
         }
     }
 }
