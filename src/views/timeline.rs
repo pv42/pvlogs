@@ -4,14 +4,15 @@ use std::collections::HashMap;
 use chrono::{DateTime, Datelike, NaiveDate};
 use elite_insight_json::gw2_data;
 use yew::prelude::*;
-use yew_bootstrap::component::{Accordion, AccordionItem, Spinner};
+use yew_bootstrap::component::Spinner;
 use yew_bootstrap::util::Color as BTSColor;
 
 use crate::components::custom_header_accordion::{
     CustomHeaderAccordion, CustomHeaderAccordionItem,
 };
+
 use crate::components::pie_chart::PieChart;
-use crate::indexed_db_binding::{self, IdbHandle};
+use crate::indexed_db_binding::IdbHandle;
 use crate::short_log_data::{ShortLogData, ShortLogInfo};
 
 pub struct TimelineMessage {
