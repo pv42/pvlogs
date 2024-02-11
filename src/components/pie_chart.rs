@@ -19,7 +19,12 @@ pub fn pie_chart(PieChartProps { data }: &PieChartProps) -> Html {
         if index > 0 {
             bg_value.push_str(",");
         }
-        bg_value.push_str(&format!("{} {:.1}deg {:.1}deg", color.0, thau, thau + angle));
+        bg_value.push_str(&format!(
+            "{} {:.1}deg {:.1}deg",
+            color.0,
+            thau,
+            thau + angle
+        ));
         thau += angle;
     }
     let labels = data.iter().map(|(color, _value, label)| {

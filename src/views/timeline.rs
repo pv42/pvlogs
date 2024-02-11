@@ -152,26 +152,25 @@ impl Component for Timeline {
                         }}>
                         <div class="row justify-content-md-center">
                             <div class="col col-lg-2">
-                            <table>
-                                <tr>
-                                    <td>{ "Start" }</td>
-                                    <td>{ start.format("%H:%M:%S").to_string() }</td>
-                                </tr><tr>
-                                    <td>{ "End" } </td>
-                                    <td>{ end.format("%H:%M:%S").to_string() } </td>
-                                </tr><tr>
-                                    <td>{ "Duration" } </td>
-                                    <td>{ format!("{dur_hrs}:{dur_mins:02}:{dur_secs:02}") } </td>
-                                </tr><tr>
-                                    <td>{ "Kills" } </td>
-                                    <td>{ logs_sorted.len() } </td>
-                                </tr>
-                            </table>
+                                <table>
+                                    <tr>
+                                        <td>{ "Start" }</td>
+                                        <td>{ start.format("%H:%M:%S").to_string() }</td>
+                                    </tr><tr>
+                                        <td>{ "End" } </td>
+                                        <td>{ end.format("%H:%M:%S").to_string() } </td>
+                                    </tr><tr>
+                                        <td>{ "Duration" } </td>
+                                        <td>{ format!("{dur_hrs}:{dur_mins:02}:{dur_secs:02}") } </td>
+                                    </tr><tr>
+                                        <td>{ "Kills" } </td>
+                                        <td>{ logs_sorted.len() } </td>
+                                    </tr>
+                                </table>
                             </div>
                             <div class="col-md-auto">
-                            <PieChart data={chart_data}/>
+                                <PieChart data={chart_data}/>
                             </div>
-                        
                             <div class="col col-lg-4">
                                 <ul class="nav nav-tabs" role="tablist">
                                     { for wing_tabs}

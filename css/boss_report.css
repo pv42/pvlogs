@@ -137,12 +137,12 @@ html[data-bs-theme="dark"] .icon-heal {
     margin-bottom: -6px;
 }
 
-html[data-bs-theme="dark"]  .dist-viz { 
+html[data-bs-theme="dark"] .dist-viz { 
     background: #2b2a2b;
 }
 
 html[data-bs-theme="dark"] .dist-viz > line {
-    stroke: rgb(226, 226, 226);
+    stroke: #d4d4d4;
 }
 
 .dist-viz > line {
@@ -330,7 +330,6 @@ button.close:not(:disabled):not(.disabled):focus, button.close:not(:disabled):no
     margin-left: 5px;
 
 }
-
 
 a:hover > .crow-icon {
     animation-name: bounce;

@@ -1,19 +1,18 @@
 use crate::yew_main::Route;
-use gloo_console::log;
 use gloo_utils::document;
 use std::collections::HashMap;
 use yew::prelude::*;
 use yew_router::components::Link;
 
-use yew_bootstrap::component::{NavBar, NavDropdown, NavDropdownItem};
+use yew_bootstrap::component::{NavBar, NavDropdown};
 use yew_router::hooks::use_location;
 use yew_router::Routable;
 
 /// # A singular dropdown item, child of [NavDropdown]
-/// Used as a child of [NavDropdown] to create a dropdown menu. 
-/// 
+/// Used as a child of [NavDropdown] to create a dropdown menu.
+///
 /// See [NavDropdownOnclickItemProps] for a listing of properties.
-pub struct NavDropdownOnclickItem { }
+pub struct NavDropdownOnclickItem {}
 
 /// # Properties for [NavDropdownOnclickItem]
 #[derive(Properties, Clone, PartialEq)]
@@ -44,9 +43,6 @@ impl Component for NavDropdownOnclickItem {
         }
     }
 }
-
-
-
 
 #[derive(Properties, PartialEq)]
 struct NavRouterItemProps {
