@@ -80,9 +80,9 @@ impl Component for Timeline {
                     logs_html.push(html!{
                         <>
                         if index > 0 {
-                            <span style={format!("width: {spacer_width:.1}px; display: inline-block; background: {spacer_color};height: 40px;")}></span>
+                            <span class="timeline-spacer" style={format!("width: {spacer_width:.1}px;")}></span>
                         }
-                        <span style={format!("width: {:.1}px; display: inline-block; line-height: 16px; overflow: hidden; background:linear-gradient(#aec951 80%, {} 20%); height: 40px;", log.data.duration as f64 / scale, WING_COLORS[wing as usize])}>{name}</span>
+                        <span style={format!("width: {:.1}px; display: inline-block; line-height: 16px; overflow: hidden; background:linear-gradient(var(--successful-bg-color) 80%, {} 20%); height: 40px;", log.data.duration as f64 / scale, WING_COLORS[wing as usize])}>{name}</span>
                         </>
                     });
                     last_end = log.data.start_time + log.data.duration;
@@ -171,7 +171,7 @@ impl Component for Timeline {
                             <div class="col-md-auto">
                                 <PieChart data={chart_data}/>
                             </div>
-                            <div class="col col-lg-4">
+                            <div class="col col-lg-5">
                                 <ul class="nav nav-tabs" role="tablist">
                                     { for wing_tabs}
                                 </ul>

@@ -1,5 +1,6 @@
 use std::string::String;
 use yew::prelude::*;
+use yew_bootstrap::icons::BIFiles;
 use yew_bootstrap::util::{include_cdn_js, include_inline};
 use yew_router::prelude::*;
 
@@ -34,6 +35,7 @@ fn app() -> Html {
     html! {
         <>
         {include_inline()}
+        {BIFiles::cdn()}
         <BrowserRouter>
         <NavHeader/>
             <Switch<Route> render={switch} />

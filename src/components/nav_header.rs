@@ -1,4 +1,5 @@
 use crate::yew_main::Route;
+use gloo_storage::Storage;
 use gloo_utils::document;
 use std::collections::HashMap;
 use yew::prelude::*;
@@ -19,7 +20,7 @@ pub struct NavDropdownOnclickItem {}
 pub struct NavDropdownOnclickItemProps {
     /// Item text
     #[prop_or_default]
-    pub text: AttrValue,
+    pub content: Html,
     /// Link for the item
     #[prop_or_default]
     pub onclick: Callback<MouseEvent>,
@@ -38,7 +39,7 @@ impl Component for NavDropdownOnclickItem {
 
         html! {
             <li>
-                <a class="dropdown-item" onclick={props.onclick.clone()}>{props.text.clone()}</a>
+                <a class="dropdown-item" onclick={props.onclick.clone()}>{props.content.clone()}</a>
             </li>
         }
     }
@@ -66,10 +67,20 @@ fn nav_router_item(NavRouterItemProps { to, text }: &NavRouterItemProps) -> Html
 
 #[function_component(NavHeader)]
 pub fn nav_header() -> Html {
+    let theme = gloo_storage::LocalStorage::get::<String>("theme");
+    match theme {
+        Err(_) => (),
+        Ok(theme) => {
+            document().document_element().map(|root| {
+                let _ = root.set_attribute("data-bs-theme", &theme);
+            });
+        }
+    }
     let set_dark_mode = {
         Callback::from(move |_: _| {
             document().document_element().map(|root| {
                 let _ = root.set_attribute("data-bs-theme", "dark");
+                let _ = gloo_storage::LocalStorage::set("theme", "dark");
             });
         })
     };
@@ -77,6 +88,7 @@ pub fn nav_header() -> Html {
         Callback::from(move |_: _| {
             document().document_element().map(|root| {
                 let _ = root.set_attribute("data-bs-theme", "light");
+                let _ = gloo_storage::LocalStorage::set("theme", "light");
             });
         })
     };
@@ -89,9 +101,9 @@ pub fn nav_header() -> Html {
             <li class="nav-item py-2 py-lg-1 col-12 col-lg-auto">
                 <div class="vr d-none d-lg-flex h-100 mx-lg-2 text-white"/>
             </li>
-            <NavDropdown text="Dark Mode" id="nav-dropdown-darkmode">
-                <NavDropdownOnclickItem onclick={set_dark_mode} text="Dark"/>
-                <NavDropdownOnclickItem onclick={set_light_mode} text="Light"/>
+            <NavDropdown text="Theme" id="nav-dropdown-darkmode">
+                <NavDropdownOnclickItem onclick={set_dark_mode} content={html!{<>{yew_bootstrap::icons::BI::MOON_STARS_FILL} {" Dark"}</>}}/>
+                <NavDropdownOnclickItem onclick={set_light_mode} content={html!{<>{yew_bootstrap::icons::BI::BRIGHTNESS_HIGH_FILL} {" Light"}</>}}/>
             </NavDropdown>
         </NavBar>
     )
