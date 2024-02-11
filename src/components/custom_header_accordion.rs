@@ -201,7 +201,7 @@ pub struct CustomHeaderAccordionProps {
 
 #[function_component(CustomHeaderAccordion)]
 pub fn custom_header_accordion(props: &CustomHeaderAccordionProps) -> Html {
-    let mut classes = classes!("accordian");
+    let mut classes = classes!("accordion");
     if props.flush {
         classes.push("accordion-flush");
     }

@@ -793,7 +793,7 @@ impl Component for BossDetails {
                             <div class="input-group-text">
                             <input class="form-check-input mt-0" type="checkbox" id="chkMoreColumns" checked={self.show_more_columns} onchange={on_toggle_more_cols}/>
                             </div>
-                            <label class="input-group-text bg-light" for="chkMoreColumns">{"Show player columns"}</label>
+                            <label class="input-group-text bg-body-secondary" for="chkMoreColumns">{"Show player columns"}</label>
                         </div>
                         <TableV2<ShortLogInfoProp> table_id="succesful-attempts-tbl" columns={successful_logs_colums} data={successful_log_sorted_prop} />
                     }

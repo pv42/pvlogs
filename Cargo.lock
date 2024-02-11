@@ -2251,8 +2251,7 @@ dependencies = [
 [[package]]
 name = "yew-bootstrap"
 version = "0.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0854781337d41e4cd49c7ac444230cafe9185f176fa936ded1e8c26799116f0b"
+source = "git+https://github.com/pv42/yew-bootstrap#c08b9362d54b56264226bf824288453e7eedf0a3"
 dependencies = [
  "anyhow",
  "convert_case",

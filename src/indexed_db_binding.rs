@@ -192,7 +192,6 @@ impl<'db> IdbHandle {
                         let url = cursor_result.primary_key().unwrap();
                         let value = JsValueSerdeExt::into_serde(&cursor_result.value()).unwrap();
                         if filter(&value) {
-                            log!("[DB FL IN]", url.clone());
                             let key = group_fn(&value);
                             let vt = transformer(url.as_string().unwrap(), value);
                             match result.entry(key) {

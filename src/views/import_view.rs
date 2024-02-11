@@ -342,7 +342,7 @@ impl Component for ImportView {
         <div class="container">
         <div class="row g-3 mt-3">
             <div class="col-6">
-            <div class="border bg-light p-3 rounded">
+            <div class="border bg-body-secondary p-3 rounded">
                 <h5>{"Import from links"}</h5>
                 <div class=" mb-3">
                     <label for="txtImportLinks" class="form-label">{"Use dps.report upload link to import"}</label>
@@ -352,7 +352,7 @@ impl Component for ImportView {
             </div>
             </div>
             <div class="col-6">
-            <div class="border bg-light p-3 rounded">
+            <div class="border bg-body-secondary p-3 rounded">
                 <h5>{"Import from arcdps Log Manager"}</h5>
                 <label for="filelogmanagerdb" class="form-label">{"The "} <a href="https://gw2scratch.com/tools/manager">{"arcdps Log Manager"}</a>{" data base file is usually stored at C:\\Users\\<username>\\AppData\\Local\\ArcdpsLogManager\\LogDataCache.json"}</label>
                 <div class="input-group mb-3">
@@ -363,7 +363,7 @@ impl Component for ImportView {
             </div>
             </div>
             <div class="col-6">
-            <div class="border bg-light p-3 rounded">
+            <div class="border bg-body-secondary p-3 rounded">
                 <h5>{"Import dps.report uploads"}</h5>
                 <label for="txtUserToken" class="form-label">{"Visit "}<a href={"https://dps.report/getUserToken"} target={"_blank"}>{"https://dps.report/getUserToken"}</a>{" to find out your user token."}</label>
                 <div class="input-group mb-3">
@@ -375,7 +375,7 @@ impl Component for ImportView {
             </div>
             </div>
             <div class="col-6">
-            <div class="border bg-light p-3 rounded">
+            <div class="border bg-body-secondary p-3 rounded">
                 <h5>{"Import database"}</h5>
                 <label for="fileimportdb" class="form-label">{"An exported database JSON file can be imported here."}</label>
                 <div class="input-group mb-3">
@@ -386,20 +386,20 @@ impl Component for ImportView {
             </div>
             </div>
             <div class="col-6">
-            <div class="border bg-light p-3 rounded">
+            <div class="border bg-body-secondary p-3 rounded">
                 <h5>{"Export database"}</h5>
                 <Button text={"Export"} onclick={export_callback} disabled={self.state == ImportState::Importing}></Button>
             </div>
             </div>
             <div class="col-6">
-            <div class="border bg-light p-3 rounded">
+            <div class="border bg-body-secondary p-3 rounded">
                 <h5>{"Reprocess logs"}</h5>
                 if cfg!(debug_assertions) {
                 <div class="input-group mb-1 no-select">
                     <div class="input-group-text">
                         <CheckBox  classes={classes!("mt-0")} id="chkReProcHoT" checked={ctx.props().hotrp} on_change={hot_callback.clone()}/>
                     </div>
-                    <label class="input-group-text bg-light" for="chkReProcHoT">{"HoT Raids"}</label>
+                    <label class="input-group-text bg-body-secondary" for="chkReProcHoT">{"HoT Raids"}</label>
                     <div class="input-group-text">
                         <CheckBox  classes={classes!("mt-0")} id="chkReProcW1" checked={ctx.props().w1rp} on_change={hot_callback.clone()}/>
                         <label class="ms-1" for="chkReProcW1">{"W1"}</label>
@@ -421,7 +421,7 @@ impl Component for ImportView {
                     <div class="input-group-text">
                         <input class="form-check-input mt-0" type="checkbox" id="chkReProcPoF"/>
                     </div>
-                    <label class="input-group-text bg-light" for="chkReProcPoF">{"PoF Raids"}</label>
+                    <label class="input-group-text bg-body-secondary" for="chkReProcPoF">{"PoF Raids"}</label>
                     <div class="input-group-text">
                         <input class="form-check-input mt-0" type="checkbox" id="chkReProcW5"/>
                         <label class="ms-1" for="chkReProcW5">{"W5"}</label>
@@ -439,13 +439,13 @@ impl Component for ImportView {
                     <div class="input-group-text">
                         <input class="form-check-input mt-0" type="checkbox" id="chkReProcIBS"/>
                     </div>
-                    <label class="input-group-text bg-light" for="chkReProcIBS">{"IBS Strikes"}</label>
+                    <label class="input-group-text bg-body-secondary" for="chkReProcIBS">{"IBS Strikes"}</label>
                 </div>
                 <div class="input-group mb-1">
                     <div class="input-group-text">
                         <input class="form-check-input" type="checkbox" id="chkReProcEoD"/>
                     </div>
-                    <label class="input-group-text bg-light" for="chkReProcEoD">{"EoD Strikes"}</label>
+                    <label class="input-group-text bg-body-secondary" for="chkReProcEoD">{"EoD Strikes"}</label>
                 </div>
                 <Button text={"Start"} onclick={reprocessing_callback} disabled={self.state == ImportState::Importing}></Button>
                 } else {
@@ -454,7 +454,7 @@ impl Component for ImportView {
             </div>
             </div>
             <div>
-            <div class="border bg-light p-3 rounded">
+            <div class="border bg-body-secondary p-3 rounded">
                 if self.state == ImportState::Initial {
                     {"Ready"}<br/><br/>
                     <progress value="0"/>

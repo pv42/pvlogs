@@ -32,11 +32,11 @@ pub fn pie_chart(PieChartProps { data }: &PieChartProps) -> Html {
         }
     });
     html! {
-        <>
-        <div style={format!("margin:5px;width:170px;height:170px;border-radius: 50%;background-image:conic-gradient({bg_value})")}></div>
-        <div class="pie-chart-legend">
-        {for labels}
+        <div class="row">
+            <div class="col-md-auto pie-chart-circle" style={format!("background-image:conic-gradient({bg_value})")}></div>
+            <div class="col pie-chart-legend">
+            {for labels}
+            </div>
         </div>
-        </>
     }
 }

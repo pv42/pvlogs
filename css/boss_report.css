@@ -77,6 +77,10 @@ body {
     background-color: #73c46c;
 }
 
+html[data-bs-theme="dark"] .icon-heal {
+    background-color: #186810;
+}
+
 .boss-nav-img {
     width: 39px;
     height: 39px;
@@ -131,6 +135,14 @@ body {
     background: #d3d3d3;
     margin-top: -10px;
     margin-bottom: -6px;
+}
+
+html[data-bs-theme="dark"]  .dist-viz { 
+    background: #2b2a2b;
+}
+
+html[data-bs-theme="dark"] .dist-viz > line {
+    stroke: rgb(226, 226, 226);
 }
 
 .dist-viz > line {
@@ -233,22 +245,34 @@ body {
 
 /** bootstrap table ext */
 .table > thead > tr > th[aria-sort] {
-    background-position: right .375rem center;
-    background-repeat: no-repeat;
-    background-size: .65em 1em;
     padding-right: calc(.75rem + .65em);
     cursor: pointer;
 }
 
-.table > thead > tr > th[aria-sort="none"] {
+.table > thead > tr > th[aria-sort]::after {
+    background-position: right .375rem center;
+    background-repeat: no-repeat;
+    background-size: .65em 1em;
+    content: " ";
+    width: 1em;
+    height: 1em;
+    float:right;
+    margin-right: -22px;
+}
+
+html[data-bs-theme="dark"]  .table > thead > tr > th[aria-sort]::after {
+    filter: invert(100%) sepia(82%) saturate(98%) hue-rotate(189deg) brightness(116%) contrast(100%);
+}
+
+.table > thead > tr > th[aria-sort="none"]::after {
     background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='101' height='101' preserveAspectRatio='none'%3E%3Cpath opacity='.3' d='M51 1l25 23 24 22H1l25-22zm0 100l25-23 24-22H1l25 22z'/%3E%3C/svg%3E");
 }
 
-.table > thead > tr > th[aria-sort="ascending"] {
+.table > thead > tr > th[aria-sort="ascending"]::after {
     background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='101' height='101' preserveAspectRatio='none'%3E%3Cpath d='M51 1l25 23 24 22H1l25-22z'/%3E%3Cpath opacity='.3' d='M51 101l25-23 24-22H1l25 22z'/%3E%3C/svg%3E");
 }
 
-.table > thead > tr > th[aria-sort="descending"] {
+.table > thead > tr > th[aria-sort="descending"]::after {
     background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='101' height='101' preserveAspectRatio='none'%3E%3Cpath opacity='.3' d='M51 1l25 23 24 22H1l25-22z'/%3E%3Cpath d='M51 101l25-23 24-22H1l25 22z'/%3E%3C/svg%3E");
 }
 
@@ -292,11 +316,6 @@ button.close:not(:disabled):not(.disabled):focus, button.close:not(:disabled):no
     padding-bottom: 0.25rem; 
     
     padding-left: 0.25rem; 
-}
-
-/* accordion header text color */
-.accordion-button:not(.collapsed) {
-    color: #212529 !important;
 }
 
 .crow-icon {
@@ -357,4 +376,11 @@ a:hover > .crow-icon {
     display: inline-flex;
     width: 70px;
     height: auto;
+}
+
+.pie-chart-circle {
+    margin: 5px;
+    width: 170px !important;
+    height: 170px;
+    border-radius: 50%;
 }

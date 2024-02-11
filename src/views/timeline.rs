@@ -60,7 +60,7 @@ impl Component for Timeline {
                 </div>
             }
         } else {
-            let scale = 7700.0;
+            let scale = 8800.0;
             let days = self.logs.iter().map(|(date, logs)| {
                 let mut logs_sorted = logs.clone();
                 logs_sorted.sort_by(|log1, log2| log1.data.start_time.cmp(&log2.data.start_time));
@@ -150,34 +150,43 @@ impl Component for Timeline {
                             { for logs_html}
                         </>
                         }}>
-                        <table>
-                            <tr>
-                                <td>{ "Start" }</td>
-                                <td>{ start.format("%H:%M:%S").to_string() }</td>
-                            </tr><tr>
-                                <td>{ "End" } </td>
-                                <td>{ end.format("%H:%M:%S").to_string() } </td>
-                            </tr><tr>
-                                <td>{ "Duration" } </td>
-                                <td>{ format!("{dur_hrs}:{dur_mins:02}:{dur_secs:02}") } </td>
-                            </tr><tr>
-                                <td>{ "Kills" } </td>
-                                <td>{ logs_sorted.len() } </td>
-                            </tr>
-                        </table>
-                        <PieChart data={chart_data}/>
-                        <ul class="nav nav-tabs" role="tablist">
-                            { for wing_tabs}
-                        </ul>
-                        <div class="tab-content" id="wing-tables">
-                        { for wing_tables }
+                        <div class="row justify-content-md-center">
+                            <div class="col col-lg-2">
+                            <table>
+                                <tr>
+                                    <td>{ "Start" }</td>
+                                    <td>{ start.format("%H:%M:%S").to_string() }</td>
+                                </tr><tr>
+                                    <td>{ "End" } </td>
+                                    <td>{ end.format("%H:%M:%S").to_string() } </td>
+                                </tr><tr>
+                                    <td>{ "Duration" } </td>
+                                    <td>{ format!("{dur_hrs}:{dur_mins:02}:{dur_secs:02}") } </td>
+                                </tr><tr>
+                                    <td>{ "Kills" } </td>
+                                    <td>{ logs_sorted.len() } </td>
+                                </tr>
+                            </table>
+                            </div>
+                            <div class="col-md-auto">
+                            <PieChart data={chart_data}/>
+                            </div>
+                        
+                            <div class="col col-lg-4">
+                                <ul class="nav nav-tabs" role="tablist">
+                                    { for wing_tabs}
+                                </ul>
+                                <div class="tab-content" id="wing-tables">
+                                    { for wing_tables }
+                                </div>
+                            </div>
                         </div>
                     </CustomHeaderAccordionItem>
                 }
             });
             html! {
                 <div class="overflow-auto">
-                    <div class="container mt-2" style="max-width: max-content">
+                    <div class="container mt-2" >
                     <CustomHeaderAccordion id={format!("extra-data")}>
                     { for days }
                     </CustomHeaderAccordion>
