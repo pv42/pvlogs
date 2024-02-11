@@ -125,7 +125,7 @@ impl<T: 'static + Clone> Component for TableV2<T> {
     fn create(_ctx: &Context<Self>) -> Self {
         TableV2 {
             current_sort_index: 0,
-            current_sort_order: SortOrder::Ascending,
+            current_sort_order: SortOrder::Descending,
             phantom: PhantomData,
         }
     }
@@ -144,15 +144,15 @@ impl<T: 'static + Clone> Component for TableV2<T> {
         let current_sort_index = self.current_sort_index;
         let current_sort_order = self.current_sort_order;
         let set_sort_index = Callback::from(move |column_index: usize| {
-            if current_sort_index == column_index && current_sort_order == SortOrder::Descending {
+            if current_sort_index == column_index && current_sort_order == SortOrder::Ascending {
                 link.send_message(TableV2Message {
                     sort_index: column_index,
-                    sort_order: SortOrder::Ascending,
+                    sort_order: SortOrder::Descending,
                 });
             } else {
                 link.send_message(TableV2Message {
                     sort_index: column_index,
-                    sort_order: SortOrder::Descending,
+                    sort_order: SortOrder::Ascending,
                 });
             }
         });

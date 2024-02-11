@@ -20,8 +20,6 @@ use elite_insight_json::gw2_data::DamageModID;
 use elite_insight_json::gw2_data::GW2Encounter;
 use elite_insight_json::gw2_data::GW2SkillID;
 
-use gloo_console::log;
-
 #[derive(Properties, PartialEq)]
 pub struct BuildViewProps {
     pub build_hash: u64,
@@ -79,7 +77,6 @@ impl Component for BuildView {
             });
         let link = ctx.link();
         let on_boss_select = {
-            let mut selected_boss = self.selected_boss.clone();
             let link = link.clone();
             Callback::from(move |boss: GW2Encounter| {
                 link.send_message(BuildViewMessage::BossSelectedMsg(boss))
@@ -129,7 +126,18 @@ impl Component for BuildView {
                 <tr><td>{"Healing:"}</td><td> if build.heal { {"Yes"} } else { {"No"} }</td></tr>
                 <tr><td>{"Damage Type:"}</td><td> { build.damage_type.to_string() } </td></tr>
                 <tr><td>{"Weapons:"}</td><td> { for weapons.clone()} if weapons.count() == 0 { {"Any"} } </td></tr>
+                if build.sc_url.is_some() {
+                    <tr><td>{"Snowscrows:"}</td>
+                    <td><a href={build.sc_url.unwrap()} target="_blank" alt="Link">
+                        
+                        {"Go to build guilde"}
+                        <span class="crow-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><path color="rgb(1 100 200)" d="M456 0c-48.6 0-88 39.4-88 88v29.2L12.5 390.6c-14 10.8-16.6 30.9-5.9 44.9s30.9 16.6 44.9 5.9L126.1 384H259.2l46.6 113.1c5 12.3 19.1 18.1 31.3 13.1s18.1-19.1 13.1-31.3L311.1 384H352c1.1 0 2.1 0 3.2 0l46.6 113.2c5 12.3 19.1 18.1 31.3 13.1s18.1-19.1 13.1-31.3l-42-102C484.9 354.1 544 280 544 192V128v-8l80.5-20.1c8.6-2.1 13.8-10.8 11.6-19.4C629 52 603.4 32 574 32H523.9C507.7 12.5 483.3 0 456 0zm0 64a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>
+                        </span>
+                    </a></td></tr>
+                }
             </table>
+            <br/>
             <BossesNav2 bosses={gw2_data::get_encounters()} on_click={on_boss_select.clone()} current_boss={ self.selected_boss.clone()}/>
             <div>
             if self.loaded_logs.is_some() {

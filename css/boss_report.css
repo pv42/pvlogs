@@ -78,8 +78,8 @@ body {
 }
 
 .boss-nav-img {
-    width: 29px;
-    height: 29px;
+    width: 39px;
+    height: 39px;
     display: inline-block;
     overflow: hidden;
     padding: 1px;
@@ -91,8 +91,8 @@ body {
 .boss-nav-img-current {
     border: 2px solid green;
     border-radius: 3px;
-    width: 29px;
-    height: 29px;
+    width: 39px;
+    height: 39px;
     display: inline-block;
     box-sizing: content-box;
     overflow: hidden;
@@ -100,9 +100,9 @@ body {
     margin: -1px;
 }
 
-.boss-img {
-    width: 25px;
-    height: 25px;
+#boss-img {
+    width: 31px;
+    height: 31px;
     display: inline-block;
     overflow: hidden;
     margin-left: 1px;
@@ -299,3 +299,62 @@ button.close:not(:disabled):not(.disabled):focus, button.close:not(:disabled):no
     color: #212529 !important;
 }
 
+.crow-icon {
+    /*color: rgb(251 146 60);*/
+    font-size: 1.5rem;
+    line-height: 2rem;
+    display: inline-block;
+    font-weight: 900;
+    width: 30px;
+    filter: invert(75%) sepia(39%) saturate(3342%) hue-rotate(331deg) brightness(100%) contrast(98%);
+    margin-top: -5px;
+    margin-left: 5px;
+
+}
+
+
+a:hover > .crow-icon {
+    animation-name: bounce;
+    animation-delay: 0s;
+    animation-direction: normal;
+    animation-duration: 1s;
+    animation-iteration-count: infinite;
+    animation-timing-function: cubic-bezier(.28,.04,.42,1);
+}
+
+@keyframes bounce {
+    0% {
+        transform:scale(1) translateY(0)
+    }
+    10% {
+        transform:scale(var(--fa-bounce-start-scale-x,1.1),var(--fa-bounce-start-scale-y,.9)) translateY(0)
+    }
+    30% {
+        transform:scale(var(--fa-bounce-jump-scale-x,.9),var(--fa-bounce-jump-scale-y,1.1)) translateY(var(--fa-bounce-height,-.5em))
+    }
+    50% {
+        transform:scale(var(--fa-bounce-land-scale-x,1.05),var(--fa-bounce-land-scale-y,.95)) translateY(0)
+    }
+    57% {
+        transform:scale(1) translateY(var(--fa-bounce-rebound,-.125em))
+    }
+    64% {
+        transform:scale(1) translateY(0)
+    }
+    to {
+        transform:scale(1) translateY(0)
+    }
+}
+  
+.pie-chart-legend-color {
+    margin: 3px 3px 1px 3px;
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+}
+
+.pie-chart-legend-name {
+    display: inline-flex;
+    width: 70px;
+    height: auto;
+}

@@ -11,7 +11,7 @@ use crate::components::custom_header_accordion::{
     CustomHeaderAccordion, CustomHeaderAccordionItem,
 };
 
-use crate::components::pie_chart::PieChart;
+use crate::components::pie_chart::{HtmlColor, PieChart};
 use crate::indexed_db_binding::IdbHandle;
 use crate::short_log_data::{ShortLogData, ShortLogInfo};
 
@@ -134,9 +134,10 @@ impl Component for Timeline {
                     }
                 );
                 let chart_data: Vec<_> = wing_data.iter().map(|(wing, (start, end, _))| {
-                    let color = WING_COLORS[*wing as usize].to_owned();
+                    let color = HtmlColor(WING_COLORS[*wing as usize].to_owned());
                     let data = (*end - start).num_seconds() as f64;
-                    (color, data)
+                    let label = format!("Wing{wing}");
+                    (color, data, label)
                 }).collect();
                 html_nested! {
                     <CustomHeaderAccordionItem header={html!{
