@@ -7,6 +7,7 @@ use gloo_console::log;
 use serde::{Deserialize, Serialize};
 
 use crate::builds::DamageType::{Condi, Power};
+use crate::indexed_db_binding::IdbHandle;
 use elite_insight_json::ei_dto::ei_actor::EIActor;
 use elite_insight_json::ei_dto::ei_data_types::EIWeaponType;
 use elite_insight_json::ei_dto::ei_data_types::EIWeaponType::{
@@ -42,7 +43,7 @@ pub struct PlayerBuildData {
 }
 
 impl PlayerBuildData {
-    fn new(
+    pub fn new(
         name: &str,
         profession: &str,
         damage_type: DamageType,
@@ -752,6 +753,17 @@ impl BuildGuesser {
                 hash: 0,
                 sc_url: None,
             },
+        }
+    }
+
+    pub async fn from_db() -> BuildGuesser {
+        let db = IdbHandle::open().await;
+        let mut builds: Vec<PlayerBuildData> = db.get_all_builds().await.expect("Failed to get builds from db");
+        let fallback_index = builds.iter().position(|build| build.hash == 0).expect("No fallback build found");
+        let fallback_build = builds.remove(fallback_index);
+        BuildGuesser {
+            builds,
+            fallback_build
         }
     }
 

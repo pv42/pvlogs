@@ -1,5 +1,6 @@
 use gloo_console::log;
 use gloo_utils;
+use indexed_db_futures::idb_object_store::IdbObjectStoreParameters;
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::future::IntoFuture;
@@ -15,9 +16,12 @@ use wasm_bindgen::JsValue;
 use web_sys::IdbTransactionMode::{Readonly, Readwrite};
 use web_sys::{DomException, IdbIndexParameters};
 
-const STORE_NAME: &str = "logs";
+use crate::builds::BuildGuesser;
+
+const LOGS_STORE_NAME: &str = "logs";
+const BUILDS_STORE_NAME: &str = "builds";
 const DB_NAME: &str = "LogsData";
-const DB_VERSION: u32 = 9;
+const DB_VERSION: u32 = 11;
 
 pub struct IdbHandle {
     idbdb: IdbDatabase,
@@ -25,20 +29,42 @@ pub struct IdbHandle {
 
 impl<'db> IdbHandle {
     pub async fn open() -> IdbHandle {
-        let mut db_req: OpenDbRequest = IdbDatabase::open_u32(DB_NAME, DB_VERSION).unwrap();
+        let mut db_req: OpenDbRequest = IdbDatabase::open_u32(DB_NAME, DB_VERSION).expect("failed to open db open request");
         db_req.set_on_upgrade_needed(Some(
             |event: &IdbVersionChangeEvent| -> Result<(), JsValue> {
                 // Check if the object store exists; create it if it doesn't
                 log!("upgrading indexed db");
+                if event.db().object_store_names().find(|n| n == BUILDS_STORE_NAME).is_none() {
+                    // add builds table
+                    
+                    log!("creating builds db");
+                    let mut store_params = IdbObjectStoreParameters::new();
+                    store_params.key_path(Some(&IdbKeyPath::str("hash")));
+                    let store = event.db().create_object_store_with_params(BUILDS_STORE_NAME, &store_params).expect("Faild to create build store");
+                    //let mut index_params = IdbIndexParameters::new();
+                    //index_params.unique(true);
+                    //index_params.multi_entry(false);
+                    //index_params.locale(None);
+                    //store.create_index_with_params("hash", &IdbKeyPath::str("hash"), &index_params)
+                    //    .unwrap();
+                    // insert all builds
+                    let builds = BuildGuesser::new().get_builds();
+                    for build in builds.iter() {
+                        let js_value = <JsValue as JsValueSerdeExt>::from_serde(&build).expect("Failed to convert build to JsValue");
+                        let key = build.hash;
+                        log!(format!("adding {key}:"));
+                        store.put_val_owned(js_value).expect("Failed to add build to db");
+                    }
+                }
                 if event
                     .db()
                     .object_store_names()
-                    .any(|store_name| store_name == STORE_NAME)
+                    .any(|store_name| store_name == LOGS_STORE_NAME)
                 {
-                    event.db().delete_object_store(STORE_NAME).unwrap();
+                    // event.db().delete_object_store(LOGS_STORE_NAME).unwrap();
                 }
-                if None == event.db().object_store_names().find(|n| n == STORE_NAME) {
-                    let store = event.db().create_object_store(STORE_NAME).unwrap();
+                if event.db().object_store_names().find(|n| n == LOGS_STORE_NAME).is_none() {
+                    let store = event.db().create_object_store(LOGS_STORE_NAME).unwrap();
                     let mut params = IdbIndexParameters::new();
                     params.unique(false);
                     params.multi_entry(false);
@@ -51,7 +77,7 @@ impl<'db> IdbHandle {
             },
         ));
         return IdbHandle {
-            idbdb: db_req.into_future().await.unwrap(),
+            idbdb: db_req.into_future().await.expect("Failed to open db"),
         };
     }
 
@@ -61,9 +87,9 @@ impl<'db> IdbHandle {
     {
         let transaction = self
             .idbdb
-            .transaction_on_one_with_mode(STORE_NAME, Readwrite)
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readwrite)
             .unwrap();
-        let store = transaction.object_store(STORE_NAME).unwrap();
+        let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
         let js_value = <JsValue as JsValueSerdeExt>::from_serde(&value).unwrap();
         let key = url.split("dps.report/").last().unwrap();
         store.put_key_val_owned(key, &js_value).unwrap();
@@ -71,9 +97,9 @@ impl<'db> IdbHandle {
     pub async fn has_log_data(&self, url: &str) -> bool {
         let transaction = self
             .idbdb
-            .transaction_on_one_with_mode(STORE_NAME, Readonly)
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
             .unwrap();
-        let store = transaction.object_store(STORE_NAME).unwrap();
+        let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
         let key = url.split("dps.report/").last().unwrap();
         let result = store
             .open_cursor_with_range(&JsValue::from_str(key))
@@ -87,15 +113,29 @@ impl<'db> IdbHandle {
             Err(..) => false,
         }
     }
+
+    pub async fn get_build<T>(&self, build_hash: u64) -> Option<T>
+    where
+    T: for<'a> serde::Deserialize<'a>,
+    {
+        let transaction = self.idbdb.transaction_on_one_with_mode(BUILDS_STORE_NAME, Readonly)
+        .unwrap();
+        let store: indexed_db_futures::prelude::IdbObjectStore<'_> = transaction.object_store(BUILDS_STORE_NAME).unwrap();
+        return match store.get_owned(build_hash).unwrap().await.unwrap() {
+            None => None,
+            Some(value) => Some(JsValueSerdeExt::into_serde(&value).unwrap()),
+        };
+    }
+
     pub async fn get_log_data<T>(&self, url: &str) -> Option<T>
     where
         T: for<'a> serde::Deserialize<'a>,
     {
         let transaction = self
             .idbdb
-            .transaction_on_one_with_mode(STORE_NAME, Readonly)
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
             .unwrap();
-        let store = transaction.object_store(STORE_NAME).unwrap();
+        let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
         let key: &str = url.split("dps.report/").last().unwrap();
         return match store.get_owned(key).unwrap().await.unwrap() {
             None => None,
@@ -113,9 +153,9 @@ impl<'db> IdbHandle {
     {
         let transaction = self
             .idbdb
-            .transaction_on_one_with_mode(STORE_NAME, Readonly)
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
             .unwrap();
-        let store = transaction.object_store(STORE_NAME).unwrap();
+        let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
         let range = JsValue::from_str(&boss_id.as_str());
         let index = store.index("boss_id").unwrap();
         let cursor = index.open_cursor_with_range(&range).unwrap();
@@ -145,15 +185,35 @@ impl<'db> IdbHandle {
         }
     }
 
+    // todo return u64 instead
+    pub async fn get_all_builds<T>(&self) -> Result<Vec<T>, DomException>
+    where
+    T: for<'a> serde::Deserialize<'a>,
+    {
+        let transaction = self.idbdb.transaction_on_one_with_mode(BUILDS_STORE_NAME, Readonly)
+        .unwrap();
+        let store = transaction.object_store(BUILDS_STORE_NAME)?;
+        let cursor_result = store.open_cursor()?.await?.unwrap();
+        let mut all_data = Vec::new();
+        loop {
+            let value = JsValueSerdeExt::into_serde(&cursor_result.value()).expect("Failed to comvert to serde");
+            all_data.push(value);
+            if !cursor_result.continue_cursor().unwrap().await.unwrap() {
+                break;
+            }
+        }
+        Ok(all_data)
+    }
+
     pub async fn get_all_logs_data<T>(&self) -> Result<HashMap<String, T>, DomException>
     where
         T: for<'a> serde::Deserialize<'a>,
     {
         let transaction = self
             .idbdb
-            .transaction_on_one_with_mode(STORE_NAME, Readonly)
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
             .unwrap();
-        let store = transaction.object_store(STORE_NAME)?;
+        let store = transaction.object_store(LOGS_STORE_NAME)?;
         let cursor_result = store.open_cursor()?.await?.unwrap();
         let mut all_data = HashMap::new();
         loop {
@@ -179,9 +239,9 @@ impl<'db> IdbHandle {
     {
         let transaction = self
             .idbdb
-            .transaction_on_one_with_mode(STORE_NAME, Readonly)
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
             .unwrap();
-        let store = transaction.object_store(STORE_NAME).unwrap();
+        let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
         let cursor = store.open_cursor().unwrap();
         let db_result = cursor.await;
         match db_result {
@@ -220,3 +280,4 @@ impl<'db> IdbHandle {
         }
     }
 }
+

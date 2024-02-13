@@ -1,5 +1,6 @@
+use std::vec;
+
 use chrono::NaiveDate;
-use gloo_console::log;
 use wasm_bindgen::JsCast;
 use yew::prelude::*;
 use yew_bootstrap::component::Button;
@@ -7,6 +8,8 @@ use yew_bootstrap::component::ButtonGroup;
 use yew_bootstrap::component::ButtonSize;
 use yew_router::prelude::*;
 
+use crate::builds::DamageType;
+use crate::builds::PlayerBuildData;
 use crate::components::boss_details::BossDetails;
 use crate::components::boss_details::{LogCountData, LogDateFilter, LogModeFilter};
 use crate::components::build_filter::BuildFilter;
@@ -21,6 +24,20 @@ pub struct BossViewProps {
 
 #[function_component(BossView)]
 pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
+    let cholo = PlayerBuildData::new(
+        "Condi Holo",
+        "Holosmith",
+        DamageType::Condi,
+        Some("https://snowcrows.com/builds/raids/engineer/condition-holosmith".to_string()),
+    );
+    let psb = PlayerBuildData::new(
+        "Power Soulbeast",
+        "Soulbeast",
+        DamageType::Power,
+        Some("https://snowcrows.com/builds/raids/ranger/power-soulbeast".to_string()),
+    );
+    let filter_builds = use_state(|| vec![psb]);
+    
     let selected_boss = use_state(|| match boss_id {
         None => None,
         Some(boss_id) => gw2_data::get_encounters()
@@ -50,7 +67,7 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
     };
 
     let details = selected_boss.as_ref().map(|boss| html! {
-        <BossDetails boss={boss.clone()} log_counts={log_counts.clone()} date_filter={date_filters.clone()} mode_filter={mode_filters.clone()}/>
+        <BossDetails boss={boss.clone()} log_counts={log_counts.clone()} date_filter={date_filters.clone()} mode_filter={mode_filters.clone()} build_filter={filter_builds.clone()}/>
     });
 
     let date_before_change = {
@@ -222,7 +239,7 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
                     <div>
                         {"Builds:"}
                         if cfg!(debug_assertions) {
-                            <BuildFilter/>
+                            <BuildFilter filterer_builds={filter_builds}/>
                         } else {
                             <br/>
                             { "Coming soon ..." }

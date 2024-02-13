@@ -1,11 +1,12 @@
 use crate::yew_main::Route;
+use gloo_console::log;
 use gloo_storage::Storage;
 use gloo_utils::document;
 use std::collections::HashMap;
 use yew::prelude::*;
 use yew_router::components::Link;
 
-use yew_bootstrap::component::{NavBar, NavDropdown};
+use yew_bootstrap::component::{NavBar, NavDropdown, NavDropdownItem};
 use yew_router::hooks::use_location;
 use yew_router::Routable;
 
@@ -18,12 +19,15 @@ pub struct NavDropdownOnclickItem {}
 /// # Properties for [NavDropdownOnclickItem]
 #[derive(Properties, Clone, PartialEq)]
 pub struct NavDropdownOnclickItemProps {
-    /// Item text
-    #[prop_or_default]
-    pub content: Html,
     /// Link for the item
     #[prop_or_default]
     pub onclick: Callback<MouseEvent>,
+    /// Wether the element is active
+    #[prop_or_default]
+    pub active: bool,
+    /// Content of the item
+    #[prop_or_default]
+    pub children: Html,
 }
 
 impl Component for NavDropdownOnclickItem {
@@ -36,10 +40,13 @@ impl Component for NavDropdownOnclickItem {
 
     fn view(&self, ctx: &Context<Self>) -> Html {
         let props = ctx.props();
-
+        let mut class = classes!["dropdown-item"];
+        if props.active {
+            class.push("active")
+        }
         html! {
             <li>
-                <a class="dropdown-item" onclick={props.onclick.clone()}>{props.content.clone()}</a>
+                <button class={class} onclick={props.onclick.clone()}>{props.children.clone()}</button>
             </li>
         }
     }
@@ -67,29 +74,22 @@ fn nav_router_item(NavRouterItemProps { to, text }: &NavRouterItemProps) -> Html
 
 #[function_component(NavHeader)]
 pub fn nav_header() -> Html {
-    let theme = gloo_storage::LocalStorage::get::<String>("theme");
-    match theme {
-        Err(_) => (),
-        Ok(theme) => {
-            document().document_element().map(|root| {
-                let _ = root.set_attribute("data-bs-theme", &theme);
-            });
-        }
-    }
+    let theme = use_state(||gloo_storage::LocalStorage::get::<String>("theme").unwrap_or("dark".to_owned()));
+    let _ = gloo_storage::LocalStorage::set("theme", theme.as_str());
+    log!("using theme" ,theme.as_str());
+    document().document_element().map(|root| {
+        let _ = root.set_attribute("data-bs-theme", &theme);
+    });
     let set_dark_mode = {
+        let theme = theme.clone();
         Callback::from(move |_: _| {
-            document().document_element().map(|root| {
-                let _ = root.set_attribute("data-bs-theme", "dark");
-                let _ = gloo_storage::LocalStorage::set("theme", "dark");
-            });
+            theme.set("dark".to_owned())
         })
     };
     let set_light_mode = {
+        let theme = theme.clone();
         Callback::from(move |_: _| {
-            document().document_element().map(|root| {
-                let _ = root.set_attribute("data-bs-theme", "light");
-                let _ = gloo_storage::LocalStorage::set("theme", "light");
-            });
+            theme.set("light".to_owned())
         })
     };
     html!(
@@ -102,8 +102,8 @@ pub fn nav_header() -> Html {
                 <div class="vr d-none d-lg-flex h-100 mx-lg-2 text-white"/>
             </li>
             <NavDropdown text="Theme" id="nav-dropdown-darkmode">
-                <NavDropdownOnclickItem onclick={set_dark_mode} content={html!{<>{yew_bootstrap::icons::BI::MOON_STARS_FILL} {" Dark"}</>}}/>
-                <NavDropdownOnclickItem onclick={set_light_mode} content={html!{<>{yew_bootstrap::icons::BI::BRIGHTNESS_HIGH_FILL} {" Light"}</>}}/>
+                <NavDropdownOnclickItem active={theme.as_str() == "dark"} onclick={set_dark_mode}>{yew_bootstrap::icons::BI::MOON_STARS_FILL} {" Dark"}</NavDropdownOnclickItem>
+                <NavDropdownOnclickItem active={theme.as_str() == "light"} onclick={set_light_mode}>{yew_bootstrap::icons::BI::BRIGHTNESS_HIGH_FILL} {" Light"}</NavDropdownOnclickItem>
             </NavDropdown>
         </NavBar>
     )

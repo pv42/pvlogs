@@ -1,4 +1,4 @@
-/** bootstrap table ext */
+/* bootstrap table ext */
 .table > thead > tr > th[aria-sort] {
     padding-right: calc(.75rem + .65em);
     cursor: pointer;

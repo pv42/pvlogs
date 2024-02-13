@@ -1,5 +1,5 @@
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
@@ -68,6 +68,7 @@ pub struct BossDetailsProps {
     pub log_counts: UseStateHandle<LogCountData>,
     pub date_filter: UseStateHandle<LogDateFilter>,
     pub mode_filter: UseStateHandle<LogModeFilter>,
+    pub build_filter: UseStateHandle<Vec<PlayerBuildData>>
 }
 
 #[derive(Properties, PartialEq)]
@@ -254,7 +255,7 @@ impl Component for BossDetails {
             show_more_columns: true,
             displayed_boss: None,
             boss_in_loading: None,
-            build_guesser,
+            build_guesser
         }
     }
 
@@ -342,6 +343,16 @@ impl Component for BossDetails {
                     && date >= ctx.props().date_filter.date_after
                     && ((log.data.is_cm && mode_filter.allow_cm)
                         || (!log.data.is_cm && mode_filter.allow_nm))
+            }).filter(|log|{
+                // search for logs that have all the builds we are looking for
+                let mut missing_hashs: HashSet<_> = ctx.props().build_filter.iter().map(|build| build.hash).collect();
+                for player in log.data.players.iter() {
+                    missing_hashs.remove(&player.build_hash);
+                    if missing_hashs.len() == 0 {
+                        return true
+                    }
+                }
+                false
             })
             .collect();
         let kill_times_per_healer = HashMap::<i8, Vec<i64>>::new();
@@ -542,7 +553,7 @@ impl Component for BossDetails {
                         .total_cmp(&b.data.get_squad_uptime(GW2SkillID::QuicknessBuff as i32))
                 }),
                 is_sortable: true,
-                min_width: Some(95),
+                min_width: Some(104),
                 class: Some("boon-grid-td".to_owned()),
                 ..Default::default()
             },
