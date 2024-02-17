@@ -1,6 +1,6 @@
 use gloo_console::log;
 use gloo_utils;
-use indexed_db_futures::idb_object_store::IdbObjectStoreParameters;
+use indexed_db_futures::idb_object_store::{IdbObjectStore, IdbObjectStoreParameters};
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::future::IntoFuture;
@@ -21,15 +21,26 @@ use crate::builds::BuildGuesser;
 const LOGS_STORE_NAME: &str = "logs";
 const BUILDS_STORE_NAME: &str = "builds";
 const DB_NAME: &str = "LogsData";
-const DB_VERSION: u32 = 11;
+const DB_VERSION: u32 = 13;
 
 pub struct IdbHandle {
     idbdb: IdbDatabase,
 }
 
+fn add_all_builds(store: IdbObjectStore<'_>) {
+    let builds = BuildGuesser::new().get_builds();
+    for build in builds.iter() {
+        let js_value = <JsValue as JsValueSerdeExt>::from_serde(&build).expect("Failed to convert build to JsValue");
+        let key = build.hash;
+        log!(format!("adding {key}:"));
+        store.put_val_owned(js_value).expect("Failed to add build to db");
+    }
+}
+
 impl<'db> IdbHandle {
     pub async fn open() -> IdbHandle {
         let mut db_req: OpenDbRequest = IdbDatabase::open_u32(DB_NAME, DB_VERSION).expect("failed to open db open request");
+
         db_req.set_on_upgrade_needed(Some(
             |event: &IdbVersionChangeEvent| -> Result<(), JsValue> {
                 // Check if the object store exists; create it if it doesn't
@@ -48,13 +59,7 @@ impl<'db> IdbHandle {
                     //store.create_index_with_params("hash", &IdbKeyPath::str("hash"), &index_params)
                     //    .unwrap();
                     // insert all builds
-                    let builds = BuildGuesser::new().get_builds();
-                    for build in builds.iter() {
-                        let js_value = <JsValue as JsValueSerdeExt>::from_serde(&build).expect("Failed to convert build to JsValue");
-                        let key = build.hash;
-                        log!(format!("adding {key}:"));
-                        store.put_val_owned(js_value).expect("Failed to add build to db");
-                    }
+                    add_all_builds(store);
                 }
                 if event
                     .db()
@@ -118,10 +123,11 @@ impl<'db> IdbHandle {
     where
     T: for<'a> serde::Deserialize<'a>,
     {
+
         let transaction = self.idbdb.transaction_on_one_with_mode(BUILDS_STORE_NAME, Readonly)
         .unwrap();
-        let store: indexed_db_futures::prelude::IdbObjectStore<'_> = transaction.object_store(BUILDS_STORE_NAME).unwrap();
-        return match store.get_owned(build_hash).unwrap().await.unwrap() {
+        let store: indexed_db_futures::prelude::IdbObjectStore<'_> = transaction.object_store(BUILDS_STORE_NAME).expect("Failed to open build store");
+        return match store.get_owned(build_hash as f64).expect("Failed to find key").await.unwrap() {
             None => None,
             Some(value) => Some(JsValueSerdeExt::into_serde(&value).unwrap()),
         };

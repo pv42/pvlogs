@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Datelike, NaiveDate};
 use elite_insight_json::gw2_data;
+use gloo_console::log;
 use yew::prelude::*;
 use yew_bootstrap::component::Spinner;
 use yew_bootstrap::util::Color as BTSColor;
@@ -198,6 +199,7 @@ impl Component for Timeline {
         if first_render {
             ctx.link().send_future(async move {
                 let indexed_db = IdbHandle::open().await;
+                log!("Loading timeline logs ...");
                 let logs = indexed_db
                     .get_logs_filtered_grouped(
                         |log: &ShortLogData| {

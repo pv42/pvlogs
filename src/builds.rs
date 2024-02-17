@@ -40,6 +40,7 @@ pub struct PlayerBuildData {
     pub weapons: Vec<EIWeaponType>,
     pub hash: u64,
     pub sc_url: Option<String>,
+    pub benchmark: Option<i32>
 }
 
 impl PlayerBuildData {
@@ -48,6 +49,7 @@ impl PlayerBuildData {
         profession: &str,
         damage_type: DamageType,
         sc_url: Option<String>,
+        benchmark: Option<i32>
     ) -> PlayerBuildData {
         let mut data = PlayerBuildData {
             name: name.to_string(),
@@ -59,6 +61,7 @@ impl PlayerBuildData {
             weapons: vec![],
             hash: 0,
             sc_url,
+            benchmark
         };
         data.set_own_hash_str();
         data
@@ -71,6 +74,7 @@ impl PlayerBuildData {
         damage_type: DamageType,
         weapons: Vec<EIWeaponType>,
         sc_url: Option<String>,
+        benchmark: Option<i32>
     ) -> PlayerBuildData {
         let mut data = PlayerBuildData {
             name: name.to_string(),
@@ -82,6 +86,7 @@ impl PlayerBuildData {
             weapons,
             hash: 0,
             sc_url,
+            benchmark
         };
         data.set_own_hash_str();
         data
@@ -103,6 +108,7 @@ impl PlayerBuildData {
             weapons: vec![],
             hash: 0,
             sc_url,
+            benchmark: None,
         };
         data.set_own_hash_str();
         data
@@ -144,12 +150,15 @@ impl BuildGuesser {
                 "Soulbeast",
                 Power,
                 Some("https://snowcrows.com/builds/raids/ranger/power-soulbeast".to_string()),
+                Some(42662)
+
             ),
             PlayerBuildData::new(
                 "Condi Soulbeast",
                 "Soulbeast",
                 Condi,
                 Some("https://snowcrows.com/builds/raids/ranger/condition-soulbeast".to_string()),
+                Some(41497)
             ),
             PlayerBuildData::new_complex(
                 "Staxe Mirage",
@@ -159,6 +168,7 @@ impl BuildGuesser {
                 Condi,
                 vec![Axe, Staff],
                 Some("https://snowcrows.com/builds/raids/mesmer/condition-mirage".to_string()),
+                Some(43048)
             ),
             PlayerBuildData::new_complex(
                 "Staff Mirage",
@@ -171,6 +181,7 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/mesmer/condition-alacrity-mirage"
                         .to_string(),
                 ),
+                None,
             ),
             PlayerBuildData::new_complex(
                 "Axe Mirage",
@@ -179,6 +190,7 @@ impl BuildGuesser {
                 false,
                 Condi,
                 vec![Axe, Axe],
+                None,
                 None,
             ),
             PlayerBuildData::new_heal(
@@ -209,6 +221,7 @@ impl BuildGuesser {
                 Some(
                     "https://snowcrows.com/builds/raids/mesmer/power-boon-chronomancer".to_string(),
                 ),
+                Some(34271)
             ),
             PlayerBuildData::new_complex(
                 "Quickness Chrono",
@@ -220,6 +233,7 @@ impl BuildGuesser {
                 Some(
                     "https://snowcrows.com/builds/raids/mesmer/power-boon-chronomancer".to_string(),
                 ),
+                Some(34271)
             ),
             PlayerBuildData::new_complex(
                 "Condi Quickness Chrono",
@@ -232,12 +246,14 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/mesmer/condition-quickness-chronomancer"
                         .to_string(),
                 ),
+                None
             ),
             PlayerBuildData::new(
                 "Power Chrono",
                 "Chronomancer",
                 Power,
                 Some("https://snowcrows.com/builds/raids/mesmer/power-chronomancer".to_string()),
+                Some(41935)
             ),
             PlayerBuildData::new(
                 "Condi Chrono",
@@ -246,18 +262,21 @@ impl BuildGuesser {
                 Some(
                     "https://snowcrows.com/builds/raids/mesmer/condition-chronomancer".to_string(),
                 ),
+                None,
             ),
             PlayerBuildData::new(
                 "Power Virtuoso",
                 "Virtuoso",
                 Power,
                 Some("https://snowcrows.com/builds/raids/mesmer/power-virtuoso".to_string()),
+                None,
             ),
             PlayerBuildData::new(
                 "Condi Virtuoso",
                 "Virtuoso",
                 Condi,
                 Some("https://snowcrows.com/builds/raids/mesmer/condition-virtuoso".to_string()),
+                Some(42547)
             ),
             PlayerBuildData::new_heal("Pre Alac Heal Scourge", "Scourge", false, false, None),
             PlayerBuildData::new_heal(
@@ -277,12 +296,14 @@ impl BuildGuesser {
                 Some(
                     "https://snowcrows.com/builds/raids/necromancer/condition-scourge".to_string(),
                 ),
+                Some(40060)
             ),
             PlayerBuildData::new(
                 "Power Reaper",
                 "Reaper",
                 Power,
                 Some("https://snowcrows.com/builds/raids/necromancer/power-reaper".to_string()),
+                Some(41536)
             ),
             PlayerBuildData::new_complex(
                 "Quickbringer",
@@ -295,6 +316,7 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/necromancer/condition-quickness-harbinger"
                         .to_string(),
                 ),
+                Some(35601)
             ),
             PlayerBuildData::new(
                 "Condi Harbinger",
@@ -304,6 +326,7 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/necromancer/condition-harbinger"
                         .to_string(),
                 ),
+                Some(43048)
             ),
             PlayerBuildData::new_heal(
                 "Heal Scrapper",
@@ -326,6 +349,7 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/engineer/power-quickness-scrapper"
                         .to_string(),
                 ),
+                Some(32146)
             ),
             PlayerBuildData::new_complex(
                 "DPS Scrapper",
@@ -335,12 +359,14 @@ impl BuildGuesser {
                 Power,
                 vec![Hammer],
                 Some("https://snowcrows.com/builds/raids/engineer/power-scrapper".to_string()),
+                Some(43080)
             ),
             PlayerBuildData::new(
                 "Condi Holo",
                 "Holosmith",
                 Condi,
                 Some("https://snowcrows.com/builds/raids/engineer/condition-holosmith".to_string()),
+                None,
             ),
             PlayerBuildData::new_complex(
                 "Sword Holo",
@@ -349,6 +375,7 @@ impl BuildGuesser {
                 false,
                 Power,
                 vec![Sword],
+                None,
                 None,
             ),
             PlayerBuildData::new_complex(
@@ -359,6 +386,7 @@ impl BuildGuesser {
                 Power,
                 vec![Rifle],
                 None,
+                None,
             ),
             PlayerBuildData::new_complex(
                 "Hammer Holo",
@@ -368,6 +396,7 @@ impl BuildGuesser {
                 Power,
                 vec![Hammer],
                 Some("https://snowcrows.com/builds/raids/engineer/power-holosmith".to_string()),
+                Some(40793),
             ),
             PlayerBuildData::new_heal(
                 "Heal Mechanist",
@@ -390,6 +419,7 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/engineer/power-alacrity-mechanist"
                         .to_string(),
                 ),
+                None,
             ),
             PlayerBuildData::new_complex(
                 "Condi Alac Mechanist",
@@ -402,24 +432,28 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/engineer/condition-alacrity-mechanist"
                         .to_string(),
                 ),
+                Some(33067)
             ),
             PlayerBuildData::new(
                 "Power Mechanist",
                 "Mechanist",
                 Power,
                 Some("https://snowcrows.com/builds/raids/engineer/power-mechanist".to_string()),
+                None,
             ),
             PlayerBuildData::new(
                 "Condi Mechanist",
                 "Mechanist",
                 Condi,
                 Some("https://snowcrows.com/builds/raids/engineer/condition-mechanist".to_string()),
+                None, 
             ),
             PlayerBuildData::new(
                 "Dragonhunter",
                 "Dragonhunter",
                 Power,
                 Some("https://snowcrows.com/builds/raids/guardian/power-dragonhunter".to_string()),
+                Some(42404)
             ),
             PlayerBuildData::new_heal(
                 "Healbender",
@@ -442,12 +476,14 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/guardian/power-alacrity-willbender"
                         .to_string(),
                 ),
+                Some(34860)
             ),
             PlayerBuildData::new(
                 "Power Willbender",
                 "Willbender",
                 Power,
                 Some("https://snowcrows.com/builds/raids/guardian/power-willbender".to_string()),
+                None,
             ),
             PlayerBuildData::new(
                 "Condi Willbender",
@@ -456,6 +492,7 @@ impl BuildGuesser {
                 Some(
                     "https://snowcrows.com/builds/raids/guardian/condition-willbender".to_string(),
                 ),
+                None,
             ),
             PlayerBuildData::new_heal(
                 "Heal Firebrand",
@@ -478,12 +515,14 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/guardian/condition-quickness-firebrand"
                         .to_string(),
                 ),
+                None,
             ),
             PlayerBuildData::new(
                 "Condi Firebrand",
                 "Firebrand",
                 Condi,
                 Some("https://snowcrows.com/builds/raids/guardian/condition-firebrand".to_string()),
+                Some(39538)
             ),
             PlayerBuildData::new_complex(
                 "Power Quickness Berserker",
@@ -496,18 +535,21 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/warrior/power-quickness-berserker"
                         .to_string(),
                 ),
+                Some(37654)
             ),
             PlayerBuildData::new(
                 "Power Berserker",
                 "Berserker",
                 Power,
                 Some("https://snowcrows.com/builds/raids/warrior/power-berserker".to_string()),
+                Some(42338)
             ),
             PlayerBuildData::new(
                 "Condi Berserker",
                 "Berserker",
                 Condi,
                 Some("https://snowcrows.com/builds/raids/warrior/condition-berserker".to_string()),
+                Some(41285)
             ),
             PlayerBuildData::new_complex(
                 "Hammerbreaker",
@@ -517,6 +559,7 @@ impl BuildGuesser {
                 Power,
                 vec![Hammer],
                 Some("https://snowcrows.com/builds/raids/warrior/power-spellbreaker".to_string()),
+                Some(40468)
             ),
             PlayerBuildData::new_complex(
                 "Greatswordbreaker",
@@ -526,12 +569,14 @@ impl BuildGuesser {
                 Power,
                 vec![Greatsword],
                 None,
+                None,
             ),
             PlayerBuildData::new(
                 "Power Bladesworn",
                 "Bladesworn",
                 Power,
                 Some("https://snowcrows.com/builds/raids/warrior/power-bladesworn".to_string()),
+                Some(42201)
             ),
             PlayerBuildData::new_heal(
                 "Heal Renegade",
@@ -551,6 +596,7 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/revenant/power-alacrity-renegade"
                         .to_string(),
                 ),
+                None,
             ),
             PlayerBuildData::new_complex(
                 "Condi Alacrigade",
@@ -563,12 +609,14 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/revenant/condition-alacrity-renegade"
                         .to_string(),
                 ),
+                Some(35493)
             ),
             PlayerBuildData::new(
                 "Condi Renegade",
                 "Renegade",
                 Condi,
                 Some("https://snowcrows.com/builds/raids/revenant/condition-renegade".to_string()),
+                Some(41670)
             ),
             PlayerBuildData::new_complex(
                 "Quickherald",
@@ -581,6 +629,7 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/revenant/power-quickness-herald"
                         .to_string(),
                 ),
+                Some(32618)
             ),
             PlayerBuildData::new_complex(
                 "Condi Quickherald",
@@ -593,18 +642,21 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/revenant/condition-quickness-herald"
                         .to_string(),
                 ),
+                Some(34310)
             ),
             PlayerBuildData::new(
                 "Power Herald",
                 "Herald",
                 Power,
                 Some("https://snowcrows.com/builds/raids/revenant/power-herald".to_string()),
+                None,
             ),
             PlayerBuildData::new(
                 "Power Vindicator",
                 "Vindicator",
                 Power,
                 Some("https://snowcrows.com/builds/raids/revenant/power-vindicator".to_string()),
+                None,
             ),
             PlayerBuildData::new_heal(
                 "Heal Tempest",
@@ -627,12 +679,14 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/elementalist/condition-alacrity-tempest"
                         .to_string(),
                 ),
+                Some(33969)
             ), // damage is 50/50
             PlayerBuildData::new(
                 "Power Weaver",
                 "Weaver",
                 Power,
                 Some("https://snowcrows.com/builds/raids/elementalist/power-weaver".to_string()),
+                Some(42746)
             ),
             PlayerBuildData::new(
                 "Condi Weaver",
@@ -641,6 +695,7 @@ impl BuildGuesser {
                 Some(
                     "https://snowcrows.com/builds/raids/elementalist/condition-weaver".to_string(),
                 ),
+                Some(42382)
             ),
             PlayerBuildData::new_complex(
                 "Quick Catalyst",
@@ -653,14 +708,16 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/elementalist/power-quickness-catalyst"
                         .to_string(),
                 ),
+                None,
             ),
             PlayerBuildData::new(
                 "Power Catalyst",
                 "Catalyst",
                 Power,
                 Some("https://snowcrows.com/builds/raids/elementalist/power-catalyst".to_string()),
+                Some(43461)
             ),
-            PlayerBuildData::new_complex("Boon Thief", "Thief", false, true, Power, vec![], None),
+            PlayerBuildData::new_complex("Boon Thief", "Thief", false, true, Power, vec![], None, None),
             PlayerBuildData::new_complex(
                 "Boon DD",
                 "Daredevil",
@@ -668,6 +725,7 @@ impl BuildGuesser {
                 true,
                 Power,
                 vec![Staff],
+                None,
                 None,
             ),
             PlayerBuildData::new_complex(
@@ -678,6 +736,7 @@ impl BuildGuesser {
                 Condi,
                 vec![],
                 None,
+                None,
             ),
             PlayerBuildData::new_complex(
                 "Power Staff DD",
@@ -687,6 +746,7 @@ impl BuildGuesser {
                 Power,
                 vec![Staff],
                 Some("https://snowcrows.com/builds/raids/thief/power-daredevil".to_string()),
+                Some(40002)
             ),
             PlayerBuildData::new_complex(
                 "Condi Staff DD",
@@ -695,6 +755,7 @@ impl BuildGuesser {
                 false,
                 Condi,
                 vec![Staff],
+                None,
                 None,
             ),
             PlayerBuildData::new_complex(
@@ -705,18 +766,21 @@ impl BuildGuesser {
                 Condi,
                 vec![Dagger, Dagger],
                 Some("https://snowcrows.com/builds/raids/thief/condition-daredevil".to_string()),
+                Some(41860)
             ),
             PlayerBuildData::new(
                 "Power Deadeye",
                 "Deadeye",
                 Power,
                 Some("https://snowcrows.com/builds/raids/thief/power-deadeye".to_string()),
+                Some(42906)
             ),
             PlayerBuildData::new(
                 "Condi Deadeye",
                 "Deadeye",
                 Condi,
                 Some("https://snowcrows.com/builds/raids/thief/condition-deadeye".to_string()),
+                None,
             ),
             PlayerBuildData::new_complex(
                 "Alac Specter",
@@ -729,6 +793,7 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/thief/condition-alacrity-spectre"
                         .to_string(),
                 ),
+                Some(33918)
             ),
             PlayerBuildData::new_complex(
                 "Condi Specter",
@@ -738,6 +803,7 @@ impl BuildGuesser {
                 Condi,
                 vec![],
                 Some("https://snowcrows.com/builds/raids/thief/condition-spectre".to_string()),
+                Some(41290)
             ),
         ];
         BuildGuesser {
@@ -752,6 +818,7 @@ impl BuildGuesser {
                 weapons: vec![],
                 hash: 0,
                 sc_url: None,
+                benchmark: None
             },
         }
     }

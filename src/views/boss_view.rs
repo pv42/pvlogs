@@ -29,12 +29,14 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         "Holosmith",
         DamageType::Condi,
         Some("https://snowcrows.com/builds/raids/engineer/condition-holosmith".to_string()),
+        None
     );
     let psb = PlayerBuildData::new(
         "Power Soulbeast",
         "Soulbeast",
         DamageType::Power,
         Some("https://snowcrows.com/builds/raids/ranger/power-soulbeast".to_string()),
+        Some(42662)
     );
     let filter_builds = use_state(|| vec![psb]);
     

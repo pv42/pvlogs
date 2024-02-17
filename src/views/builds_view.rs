@@ -87,6 +87,14 @@ pub fn builds_view() -> Html {
                     is_sortable: true,
                     alignment: TableColAlignment::AlignStart,
                     ..Default::default()
+                },
+                TableHeaderEntry {
+                    name: "Benchmart".to_string(),
+                    content: Box::new(|row| html! {row.benchmark.map(|b| b.to_string()).unwrap_or_default()}),
+                    cmp_fn:  Box::new(|a, b| a.benchmark.partial_cmp(&b.benchmark).unwrap_or(Ordering::Equal)),
+                    is_sortable: true,
+                    alignment: TableColAlignment::AlignStart,
+                    ..Default::default()
                 }
             ]
             } />

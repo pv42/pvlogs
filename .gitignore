@@ -5,6 +5,9 @@ dist/**
 *.exe
 *.pdb
 *.dll
+*.py
+*.txt
+*s.htm
 
 *.avi
 CMakeFiles/*

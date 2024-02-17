@@ -252,7 +252,7 @@ impl Component for BossDetails {
                 failed_logs: vec![],
                 successful_logs: vec![],
             },
-            show_more_columns: true,
+            show_more_columns: false,
             displayed_boss: None,
             boss_in_loading: None,
             build_guesser
