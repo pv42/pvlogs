@@ -29,17 +29,17 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         "Holosmith",
         DamageType::Condi,
         Some("https://snowcrows.com/builds/raids/engineer/condition-holosmith".to_string()),
-        None
+        None,
     );
     let psb = PlayerBuildData::new(
         "Power Soulbeast",
         "Soulbeast",
         DamageType::Power,
         Some("https://snowcrows.com/builds/raids/ranger/power-soulbeast".to_string()),
-        Some(42662)
+        Some(42662),
     );
-    let filter_builds = use_state(|| vec![psb]);
-    
+    let filter_builds = use_state(|| vec![/*psb*/]);
+
     let selected_boss = use_state(|| match boss_id {
         None => None,
         Some(boss_id) => gw2_data::get_encounters()

@@ -2,15 +2,15 @@ use gloo_utils::document;
 use wasm_bindgen::JsCast;
 use yew::{function_component, html, Callback, Html, Properties};
 
-use crate::builds::{PlayerBuildData};
+use crate::builds::PlayerBuildData;
 
 #[derive(Properties, PartialEq)]
 pub struct BuildFilterProps {
-    pub filterer_builds: yew::UseStateHandle<Vec<PlayerBuildData>>
+    pub filterer_builds: yew::UseStateHandle<Vec<PlayerBuildData>>,
 }
 
 #[function_component(BuildFilter)]
-pub fn build_filter(BuildFilterProps {filterer_builds}: &BuildFilterProps) -> Html {
+pub fn build_filter(BuildFilterProps { filterer_builds }: &BuildFilterProps) -> Html {
     let available_build_names = vec![
         "Condi Holo".to_string(),
         "Power Holo".to_string(),

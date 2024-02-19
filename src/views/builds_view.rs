@@ -3,6 +3,7 @@ use std::ops::Deref;
 use std::time::Duration;
 
 use gloo_console::error;
+use gloo_utils::window;
 use yew::platform::time::sleep;
 use yew::prelude::*;
 use yew_bootstrap::component::Spinner;
@@ -17,7 +18,9 @@ use crate::yew_main::Route;
 
 #[function_component(BuildsView)]
 pub fn builds_view() -> Html {
-    let builds: UseStateHandle<Option<Vec<PlayerBuildData>>> =  use_state(|| None);
+    // set title
+    window().document().unwrap().set_title("Builds");
+    let builds: UseStateHandle<Option<Vec<PlayerBuildData>>> = use_state(|| None);
     let b2 = builds.clone();
     wasm_bindgen_futures::spawn_local(async move {
         let db = indexed_db_binding::IdbHandle::open().await;
@@ -31,11 +34,11 @@ pub fn builds_view() -> Html {
     });
     // todo use db builds
     let inner_content = match builds.deref() {
-        None => html!{<div class="d-flex align-items-center justify-content-center mt-3">
+        None => html! {<div class="d-flex align-items-center justify-content-center mt-3">
             <strong>{"Loading details ..."}</strong>
             <Spinner style={BTSColor::Primary} class="ms-3"/>
         </div>},
-        Some(builds) => html!{
+        Some(builds) => html! {
             <TableV2<PlayerBuildData> table_id="builds" data={builds.clone()} columns={vec![
                 TableHeaderEntry::<PlayerBuildData> {
                     name: "Name".to_string(),
@@ -89,7 +92,7 @@ pub fn builds_view() -> Html {
                     ..Default::default()
                 },
                 TableHeaderEntry {
-                    name: "Benchmart".to_string(),
+                    name: "Benchmark".to_string(),
                     content: Box::new(|row| html! {row.benchmark.map(|b| b.to_string()).unwrap_or_default()}),
                     cmp_fn:  Box::new(|a, b| a.benchmark.partial_cmp(&b.benchmark).unwrap_or(Ordering::Equal)),
                     is_sortable: true,
@@ -98,7 +101,7 @@ pub fn builds_view() -> Html {
                 }
             ]
             } />
-        }
+        },
     };
     html! {
         <div class="overflow-auto">

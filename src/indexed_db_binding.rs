@@ -30,28 +30,40 @@ pub struct IdbHandle {
 fn add_all_builds(store: IdbObjectStore<'_>) {
     let builds = BuildGuesser::new().get_builds();
     for build in builds.iter() {
-        let js_value = <JsValue as JsValueSerdeExt>::from_serde(&build).expect("Failed to convert build to JsValue");
+        let js_value = <JsValue as JsValueSerdeExt>::from_serde(&build)
+            .expect("Failed to convert build to JsValue");
         let key = build.hash;
         log!(format!("adding {key}:"));
-        store.put_val_owned(js_value).expect("Failed to add build to db");
+        store
+            .put_val_owned(js_value)
+            .expect("Failed to add build to db");
     }
 }
 
 impl<'db> IdbHandle {
     pub async fn open() -> IdbHandle {
-        let mut db_req: OpenDbRequest = IdbDatabase::open_u32(DB_NAME, DB_VERSION).expect("failed to open db open request");
+        let mut db_req: OpenDbRequest =
+            IdbDatabase::open_u32(DB_NAME, DB_VERSION).expect("failed to open db open request");
 
         db_req.set_on_upgrade_needed(Some(
             |event: &IdbVersionChangeEvent| -> Result<(), JsValue> {
                 // Check if the object store exists; create it if it doesn't
                 log!("upgrading indexed db");
-                if event.db().object_store_names().find(|n| n == BUILDS_STORE_NAME).is_none() {
+                if event
+                    .db()
+                    .object_store_names()
+                    .find(|n| n == BUILDS_STORE_NAME)
+                    .is_none()
+                {
                     // add builds table
-                    
+
                     log!("creating builds db");
                     let mut store_params = IdbObjectStoreParameters::new();
                     store_params.key_path(Some(&IdbKeyPath::str("hash")));
-                    let store = event.db().create_object_store_with_params(BUILDS_STORE_NAME, &store_params).expect("Faild to create build store");
+                    let store = event
+                        .db()
+                        .create_object_store_with_params(BUILDS_STORE_NAME, &store_params)
+                        .expect("Faild to create build store");
                     //let mut index_params = IdbIndexParameters::new();
                     //index_params.unique(true);
                     //index_params.multi_entry(false);
@@ -68,7 +80,12 @@ impl<'db> IdbHandle {
                 {
                     // event.db().delete_object_store(LOGS_STORE_NAME).unwrap();
                 }
-                if event.db().object_store_names().find(|n| n == LOGS_STORE_NAME).is_none() {
+                if event
+                    .db()
+                    .object_store_names()
+                    .find(|n| n == LOGS_STORE_NAME)
+                    .is_none()
+                {
                     let store = event.db().create_object_store(LOGS_STORE_NAME).unwrap();
                     let mut params = IdbIndexParameters::new();
                     params.unique(false);
@@ -121,13 +138,21 @@ impl<'db> IdbHandle {
 
     pub async fn get_build<T>(&self, build_hash: u64) -> Option<T>
     where
-    T: for<'a> serde::Deserialize<'a>,
+        T: for<'a> serde::Deserialize<'a>,
     {
-
-        let transaction = self.idbdb.transaction_on_one_with_mode(BUILDS_STORE_NAME, Readonly)
-        .unwrap();
-        let store: indexed_db_futures::prelude::IdbObjectStore<'_> = transaction.object_store(BUILDS_STORE_NAME).expect("Failed to open build store");
-        return match store.get_owned(build_hash as f64).expect("Failed to find key").await.unwrap() {
+        let transaction = self
+            .idbdb
+            .transaction_on_one_with_mode(BUILDS_STORE_NAME, Readonly)
+            .unwrap();
+        let store: indexed_db_futures::prelude::IdbObjectStore<'_> = transaction
+            .object_store(BUILDS_STORE_NAME)
+            .expect("Failed to open build store");
+        return match store
+            .get_owned(build_hash as f64)
+            .expect("Failed to find key")
+            .await
+            .unwrap()
+        {
             None => None,
             Some(value) => Some(JsValueSerdeExt::into_serde(&value).unwrap()),
         };
@@ -194,15 +219,18 @@ impl<'db> IdbHandle {
     // todo return u64 instead
     pub async fn get_all_builds<T>(&self) -> Result<Vec<T>, DomException>
     where
-    T: for<'a> serde::Deserialize<'a>,
+        T: for<'a> serde::Deserialize<'a>,
     {
-        let transaction = self.idbdb.transaction_on_one_with_mode(BUILDS_STORE_NAME, Readonly)
-        .unwrap();
+        let transaction = self
+            .idbdb
+            .transaction_on_one_with_mode(BUILDS_STORE_NAME, Readonly)
+            .unwrap();
         let store = transaction.object_store(BUILDS_STORE_NAME)?;
         let cursor_result = store.open_cursor()?.await?.unwrap();
         let mut all_data = Vec::new();
         loop {
-            let value = JsValueSerdeExt::into_serde(&cursor_result.value()).expect("Failed to comvert to serde");
+            let value = JsValueSerdeExt::into_serde(&cursor_result.value())
+                .expect("Failed to comvert to serde");
             all_data.push(value);
             if !cursor_result.continue_cursor().unwrap().await.unwrap() {
                 break;
@@ -286,4 +314,3 @@ impl<'db> IdbHandle {
         }
     }
 }
-

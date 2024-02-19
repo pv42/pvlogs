@@ -74,23 +74,21 @@ fn nav_router_item(NavRouterItemProps { to, text }: &NavRouterItemProps) -> Html
 
 #[function_component(NavHeader)]
 pub fn nav_header() -> Html {
-    let theme = use_state(||gloo_storage::LocalStorage::get::<String>("theme").unwrap_or("dark".to_owned()));
+    let theme = use_state(|| {
+        gloo_storage::LocalStorage::get::<String>("theme").unwrap_or("dark".to_owned())
+    });
     let _ = gloo_storage::LocalStorage::set("theme", theme.as_str());
-    log!("using theme" ,theme.as_str());
+    log!("using theme", theme.as_str());
     document().document_element().map(|root| {
         let _ = root.set_attribute("data-bs-theme", &theme);
     });
     let set_dark_mode = {
         let theme = theme.clone();
-        Callback::from(move |_: _| {
-            theme.set("dark".to_owned())
-        })
+        Callback::from(move |_: _| theme.set("dark".to_owned()))
     };
     let set_light_mode = {
         let theme = theme.clone();
-        Callback::from(move |_: _| {
-            theme.set("light".to_owned())
-        })
+        Callback::from(move |_: _| theme.set("light".to_owned()))
     };
     html!(
         <NavBar nav_id={"main-nav"} class="navbar-expand-lg navbar-dark bg-primary" expanded={true}>

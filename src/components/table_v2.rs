@@ -176,7 +176,7 @@ impl<T: 'static + Clone> Component for TableV2<T> {
             let set_this_sort = Callback::from(move |_| { set_sort_index.emit(index) });
             html! {
             if column_data.is_sortable {
-                <th onclick={set_this_sort} style={style} aria-sort={aria_sort}>{column_data.name.clone()}</th>
+                <th onclick={set_this_sort} style={style} class={classes!(column_data.alignment.as_class())} aria-sort={aria_sort}>{column_data.name.clone()}</th>
             } else {
                 <th style={style}>{column_data.name.clone()}</th>
             }

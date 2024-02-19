@@ -1,5 +1,6 @@
 use chrono::{DateTime, NaiveDateTime, Utc};
 use cmp::Ordering;
+use gloo_utils::window;
 use std::cmp;
 use yew::prelude::*;
 use yew_bootstrap::component::Spinner;
@@ -63,6 +64,7 @@ impl Component for BuildView {
                 true
             }
             BuildViewMessage::BuildLoadedMessage(build) => {
+                window().document().unwrap().set_title(build.name.as_str());
                 self.build = Some(build);
                 true
             }
@@ -98,7 +100,9 @@ impl Component for BuildView {
                     link.send_message(BuildViewMessage::BossSelectedMsg(boss))
                 })
             };
-            let prof_icon_url = format!("/img/{}_tango_icon_20px.png", &build.profession);
+            let prof_icon_url_full = format!("/img/highres/120px-{}_icon_(highres).png", &build.profession);
+            let prof_icon_url_small = format!("/img/{}_tango_icon_20px.png", &build.profession);
+            
             let selected_boss = self.selected_boss.clone();
             if selected_boss.is_some() {
                 ctx.link().send_future(async move {
@@ -130,16 +134,17 @@ impl Component for BuildView {
             html! {
             <div class="overflow-auto">
             <div class="container mt-2">
-                <h2>
-                    <img src={prof_icon_url.clone()} alt={build.profession.clone()} class="icon-build-title"/> { build.name.clone() }
-                </h2>
+                <h1>
+                    <img src={prof_icon_url_full} alt={build.profession.clone()} class="icon-build-title"/> { build.name.clone() }
+                </h1>
                 <table>
-                    <tr><td>{"Profession:"}</td><td> <img src={prof_icon_url} alt={build.profession.clone()} class="small-icon"/>   {build.profession.clone()}</td></tr>
+                    <tr><td>{"Profession:"}</td><td> <img src={prof_icon_url_small} alt={build.profession.clone()} class="small-icon"/>   {build.profession.clone()}</td></tr>
                     <tr><td>{"Boons:"}</td><td>
                         if build.alac { <img class={"small-icon"} src={"/img/30328_alacrity.png"}/> }
                         if build.quick { <img class={"small-icon"} src={"/img/1187_quickness.png"}/> }
+                        if !build.quick && !build.alac {{"-"}}
                     </td></tr>
-                    <tr><td>{"Healing:"}</td><td> if build.heal { {"Yes"} } else { {"No"} }</td></tr>
+                    <tr><td>{"Healing:"}</td><td> if build.heal { {"Yes"} } else { {"-"} }</td></tr>
                     <tr><td>{"Damage Type:"}</td><td> { build.damage_type.to_string() } </td></tr>
                     <tr><td>{"Weapons:"}</td><td> { for weapons.clone()} if weapons.count() == 0 { {"Any"} } </td></tr>
                     if build.sc_url.is_some() {

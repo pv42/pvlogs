@@ -18,10 +18,20 @@ pub fn player_icon(
         "/img/{}_tango_icon_20px.png",
         player_build.profession.clone()
     );
-    let title = format!(
-        "{}\n{}\nD/C:{}/{}",
-        player.name, player_build.name, player.target_dps, player.target_cc
-    );
+    let title;
+
+    if let Some(mark) = player_build.benchmark {
+        let percent = 100.0 * player.target_dps as f64 / mark as f64;
+        title = format!(
+            "{}\n{}\nD/C:{}({percent:.0}%BM)/{}",
+            player.name, player_build.name, player.target_dps, player.target_cc
+        );
+    } else {
+        title = format!(
+            "{}\n{}\nD/C:{}/{}",
+            player.name, player_build.name, player.target_dps, player.target_cc
+        );
+    }
     let mut classes = match &player.roles {
         None => {
             vec![]

@@ -6,9 +6,9 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use gloo_console::log;
 use gloo_storage::{LocalStorage, Storage};
 
+use gloo_utils::window;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::JsCast;
-use web_sys::window;
 use yew::prelude::*;
 use yew::{html, Component, Context, Html};
 use yew_bootstrap::component::Spinner;
@@ -68,7 +68,7 @@ pub struct BossDetailsProps {
     pub log_counts: UseStateHandle<LogCountData>,
     pub date_filter: UseStateHandle<LogDateFilter>,
     pub mode_filter: UseStateHandle<LogModeFilter>,
-    pub build_filter: UseStateHandle<Vec<PlayerBuildData>>
+    pub build_filter: UseStateHandle<Vec<PlayerBuildData>>,
 }
 
 #[derive(Properties, PartialEq)]
@@ -255,17 +255,13 @@ impl Component for BossDetails {
             show_more_columns: false,
             displayed_boss: None,
             boss_in_loading: None,
-            build_guesser
+            build_guesser,
         }
     }
 
     fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
         let boss = ctx.props().boss.clone();
-        window()
-            .unwrap()
-            .document()
-            .unwrap()
-            .set_title(boss.name.as_str());
+        window().document().unwrap().set_title(boss.name.as_str());
         return match msg {
             BossDetailMessage::RequestBossDisplayMsg(boss) => {
                 log!("[U-RBD]");
@@ -343,13 +339,19 @@ impl Component for BossDetails {
                     && date >= ctx.props().date_filter.date_after
                     && ((log.data.is_cm && mode_filter.allow_cm)
                         || (!log.data.is_cm && mode_filter.allow_nm))
-            }).filter(|log|{
+            })
+            .filter(|log| {
                 // search for logs that have all the builds we are looking for
-                let mut missing_hashs: HashSet<_> = ctx.props().build_filter.iter().map(|build| build.hash).collect();
+                let mut missing_hashs: HashSet<_> = ctx
+                    .props()
+                    .build_filter
+                    .iter()
+                    .map(|build| build.hash)
+                    .collect();
                 for player in log.data.players.iter() {
                     missing_hashs.remove(&player.build_hash);
                     if missing_hashs.len() == 0 {
-                        return true
+                        return true;
                     }
                 }
                 false
@@ -362,6 +364,9 @@ impl Component for BossDetails {
             successful_log_sorted.len(),
             "logs"
         );
+
+        let mut avg_dps_of_bench_count = 0;
+        let mut avg_dps_of_bench_sum = 0.0;
 
         // build stats
         let mut builds = HashMap::<String, PlayerBuildData>::new();
@@ -431,6 +436,10 @@ impl Component for BossDetails {
                                 player.sub_group,
                             ),
                     );
+                }
+                if let Some(benchmark) = player_build.benchmark {
+                    avg_dps_of_bench_count += 1;
+                    avg_dps_of_bench_sum += player.target_dps as f64 / benchmark as f64;
                 }
             }
         }
@@ -761,6 +770,10 @@ impl Component for BossDetails {
                         <button class="nav-link" id="logs-tab" data-bs-toggle="tab" data-bs-target="#logs" type="button" role="tab" aria-controls="logs" aria-selected="false">
                         {"Logs"}</button>
                     </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="stats-tab" data-bs-toggle="tab" data-bs-target="#stats" type="button" role="tab" aria-controls="stats" aria-selected="false">
+                        {"Stats"}</button>
+                    </li>
                 </ul>
                 <div class="tab-content" id="bosses_builds_or_logs">
                     <div class="tab-pane fade show active" id="builds" role="tabpanel" aria-labelledby="builds-tab">
@@ -807,6 +820,19 @@ impl Component for BossDetails {
                             <label class="input-group-text bg-body-secondary" for="chkMoreColumns">{"Show player columns"}</label>
                         </div>
                         <TableV2<ShortLogInfoProp> table_id="succesful-attempts-tbl" columns={successful_logs_colums} data={successful_log_sorted_prop} />
+                    }
+                    </div>
+                    <div class="tab-pane fade" id="stats" role="tabpanel" aria-labelledby="stats-tab">
+                    if self.is_loading_details {
+                        <div class="d-flex align-items-center justify-content-center mt-3">
+                            <strong>{"Loading details ..."}</strong>
+                            <Spinner style={BTSColor::Primary} class="ms-3"/>
+                        </div>
+                    } else {
+
+                        {"Number of logs: "} { format!("{}", successful_log_sorted.len())}
+                        <br/>
+                        {"Avg % of benchmark: "} { format!("{:.1}%",avg_dps_of_bench_sum / avg_dps_of_bench_count as f64 * 100.0)}
                     }
                     </div>
                     <div class="healer_count_stats">
