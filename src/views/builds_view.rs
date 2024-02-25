@@ -1,10 +1,8 @@
 use std::cmp::Ordering;
 use std::ops::Deref;
-use std::time::Duration;
 
 use gloo_console::error;
 use gloo_utils::window;
-use yew::platform::time::sleep;
 use yew::prelude::*;
 use yew_bootstrap::component::Spinner;
 use yew_bootstrap::util::Color as BTSColor;

@@ -79,7 +79,7 @@ pub struct ImportViewProps {
 
 async fn import_logs(
     indexed_db: &IdbHandle,
-    urls: Vec<String>,
+    urls: &[String],
     link: Scope<ImportView>,
     reprocess: bool,
 ) {
@@ -196,7 +196,7 @@ impl Component for ImportView {
                         logs_to_load.push(lml.dps_report_ei_upload.url.as_ref().unwrap().clone());
                     }
                 }
-                import_logs(&indexed_db, logs_to_load, link, false).await;
+                import_logs(&indexed_db, &logs_to_load, link, false).await;
             });
         });
         let import_dps_report_callback = Callback::from(move |_| {
@@ -220,7 +220,7 @@ impl Component for ImportView {
                     .filter(|url| encounter_sids.contains(url.split("_").last().unwrap()))
                     .collect();
                 let indexed_db = IdbHandle::open().await;
-                import_logs(&indexed_db, urls, link, false).await;
+                import_logs(&indexed_db, &urls, link, false).await;
             })
         });
         let reprocessing_callback = Callback::from(move |_| {
@@ -253,7 +253,7 @@ impl Component for ImportView {
                         .unwrap_or(Vec::new());
                     all_urls.append(&mut urls);
                 }
-                import_logs(&indexed_db, all_urls, link, true).await;
+                import_logs(&indexed_db, &all_urls, link, true).await;
             })
         });
         let import_links_callback = Callback::from(move |_| {
@@ -280,7 +280,7 @@ impl Component for ImportView {
                     .filter(|url| encounter_sids.contains(url.split("_").last().unwrap()))
                     .collect();
                 let indexed_db = IdbHandle::open().await;
-                import_logs(&indexed_db, urls, link, false).await;
+                import_logs(&indexed_db, &urls, link, false).await;
             })
         });
         let import_file_callback = Callback::from(move |_| {
@@ -288,7 +288,13 @@ impl Component for ImportView {
             link.send_message(ImportViewMessage::ImportStart);
             let file_input = document().get_element_by_id("fileimportdb").unwrap();
             let file_input = file_input.dyn_into::<web_sys::HtmlInputElement>().unwrap();
-            let file = file_input.files().unwrap().get(0).unwrap();
+            let file = match file_input.files() {
+                None => return,
+                Some(files) => match files.get(0) {
+                    None => return,
+                    Some(file) => file,
+                },
+            };
             wasm_bindgen_futures::spawn_local(async move {
                 let file_ws = web_sys::File::from(file);
                 let file_gloo = gloo_file::File::from(file_ws);
@@ -497,10 +503,10 @@ async fn get_lm_cache() -> LogManagerCache {
 
 async fn import_to_idb(
     indexed_db: &IdbHandle,
-    log_url: &String,
+    log_url: &str,
     build_guesser: &BuildGuesser,
 ) -> Result<(), String> {
-    let ei_data = get_ei_data(log_url.as_str()).await;
+    let ei_data = get_ei_data(log_url).await;
     match ei_data {
         Ok(ei_data) => {
             let boss_id = log_url.split("_").last().unwrap();

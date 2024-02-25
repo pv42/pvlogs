@@ -61,9 +61,8 @@ pub struct ShortLogData {
 
 impl ShortLogData {
     pub fn date(&self) -> NaiveDate {
-        DateTime::<Utc>::from_utc(
-            NaiveDateTime::from_timestamp_opt(self.start_time / 1000, 0).unwrap(),
-            Utc,
+        Utc.from_utc_datetime(
+            &NaiveDateTime::from_timestamp_opt(self.start_time / 1000, 0).unwrap(),
         )
         .date_naive()
     }
@@ -233,7 +232,7 @@ impl ShortLogData {
             .find(|p| player_names.contains(&p.name.as_str()))
     }
     pub fn get_end_time(&self) -> DateTime<Utc> {
-        let usecs = self.start_time + self.duration;
+        let usecs: i64 = self.start_time + self.duration;
         let naive =
             NaiveDateTime::from_timestamp_opt(usecs / 1000, ((usecs % 1000) * 1_000_000) as u32)
                 .expect("Invalid datetime");
@@ -331,13 +330,8 @@ pub fn generate_short_log_data(
             tank_players = get_top_players_by_mechanic(ei_data, "Fixate", 2, None, 0);
         }
         "Qadim the Peerless" | "ag121" => {
-            tank_players = get_top_players_by_mechanic(
-                ei_data,
-                "Fixated",
-                1,
-                Some(ei_data.duration.num_milliseconds() / 2),
-                0,
-            );
+            tank_players =
+                get_top_players_by_mechanic(ei_data, "Fixated", 1, Some(ei_data.duration / 2), 0);
             special_players = get_top_players_by_mechanic(ei_data, "Orb caught", 3, None, 0);
         }
         "Qadim" | "Qadim CM" => {
@@ -370,7 +364,7 @@ pub fn generate_short_log_data(
             );
             continue;
         }
-        processed_accounts.insert(player.account().clone());
+        processed_accounts.insert(player.account());
         let quickness_uptime =
             get_uptime_dps_phases(ei_data, player, GW2SkillID::QuicknessBuff as i64);
         let alac_uptime = get_uptime_dps_phases(ei_data, player, GW2SkillID::AlacrityBuff as i64);
@@ -430,17 +424,18 @@ pub fn generate_short_log_data(
         boss_id: boss_id.to_string(),
         players,
     };
-    return data;
+    data
 }
 
 fn get_top_players_by_mechanic(
     ei_data: &EliteInsightData,
     mechanic_name: &str,
     count: usize,
-    before_ms: Option<i64>,
+    before_ms: Option<Duration>,
     min_count: i32,
 ) -> Vec<EIPlayer> {
-    let mechanic_counts = ei_data.get_mechanic_counts(mechanic_name, before_ms);
+    let mechanic_counts =
+        ei_data.get_mechanic_counts(mechanic_name, before_ms.map(|dur| dur.num_milliseconds()));
     let mut players_filtered = ei_data
         .players
         .clone()
@@ -459,11 +454,7 @@ fn get_top_players_by_mechanic(
     });
 
     let last = min(count, players_filtered.len());
-    return if last == 0 {
-        vec![]
-    } else {
-        players_filtered[0..last].to_vec()
-    };
+    players_filtered[0..last].to_vec()
 }
 
 fn get_toughness_tanks(ei_data: &EliteInsightData, count: usize) -> Vec<EIPlayer> {
@@ -475,9 +466,5 @@ fn get_toughness_tanks(ei_data: &EliteInsightData, count: usize) -> Vec<EIPlayer
         .collect::<Vec<EIPlayer>>();
     toughness_players.sort_by(|p1, p2| p2.toughness_rank().cmp(&p1.toughness_rank()));
     let last = min(count, toughness_players.len());
-    return if last == 0 {
-        vec![]
-    } else {
-        toughness_players[0..last].to_vec()
-    };
+    toughness_players[0..last].to_vec()
 }

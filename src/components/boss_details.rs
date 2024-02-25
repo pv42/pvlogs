@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::sync::Arc;
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use gloo_console::log;
 
 use gloo_utils::window;
@@ -267,8 +267,6 @@ impl Component for BossDetails {
                 log!("[U-LML]");
                 self.is_loading_details = true;
                 ctx.link().send_future(async move {
-                    const USE_IDB_INDEX: bool = true;
-                    const SUCCESS_ONLY: bool = true;
                     let indexed_db = IdbHandle::open().await;
                     let mut data = BossLogsData {
                         encounter_name: boss.name.clone(),
@@ -468,9 +466,8 @@ impl Component for BossDetails {
             TableHeaderEntry::sortable_w(
                 "Date".to_string(),
                 Box::new(|row: &ShortLogInfoProp| {
-                    let date: DateTime<Utc> = DateTime::from_utc(
-                        NaiveDateTime::from_timestamp(row.data.start_time / 1000, 0),
-                        Utc,
+                    let date: DateTime<Utc> = Utc.from_utc_datetime(
+                        &NaiveDateTime::from_timestamp_opt(row.data.start_time / 1000, 0).unwrap(),
                     );
                     html! {date.format("%d.%m.%Y")}
                 }),

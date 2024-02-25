@@ -1,4 +1,3 @@
-use gloo_console::log;
 use std::cmp::Ordering;
 use std::marker::PhantomData;
 use yew::{classes, html, Callback, Component, Context, Html, Properties};

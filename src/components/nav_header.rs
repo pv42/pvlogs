@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use yew::prelude::*;
 use yew_router::components::Link;
 
-use yew_bootstrap::component::{NavBar, NavDropdown, NavDropdownItem};
+use yew_bootstrap::component::{NavBar, NavDropdown};
 use yew_router::hooks::use_location;
 use yew_router::Routable;
 
