@@ -75,13 +75,13 @@ impl Component for BuildView {
         //let build = BuildGuesser::new()
         //    .get_by_hash(ctx.props().build_hash)
         //    .unwrap();
-        let build_hash = ctx.props().build_hash; 
+        let build_hash = ctx.props().build_hash;
         ctx.link().send_future(async move {
             let db = indexed_db_binding::IdbHandle::open().await;
             let build: PlayerBuildData = db.get_build(build_hash).await.expect("Build not in db");
             BuildViewMessage::BuildLoadedMessage(build)
         });
-        if let Some(build) = self.build.as_ref() { 
+        if let Some(build) = self.build.as_ref() {
             let weapons = build
                 .weapons
                 .iter()
@@ -100,9 +100,12 @@ impl Component for BuildView {
                     link.send_message(BuildViewMessage::BossSelectedMsg(boss))
                 })
             };
-            let prof_icon_url_full = format!("/img/highres/120px-{}_icon_(highres).png", &build.profession);
+            let prof_icon_url_full = format!(
+                "/img/highres/120px-{}_icon_(highres).png",
+                &build.profession
+            );
             let prof_icon_url_small = format!("/img/{}_tango_icon_20px.png", &build.profession);
-            
+
             let selected_boss = self.selected_boss.clone();
             if selected_boss.is_some() {
                 ctx.link().send_future(async move {

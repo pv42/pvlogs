@@ -83,7 +83,6 @@ async fn import_logs(
     link: Scope<ImportView>,
     reprocess: bool,
 ) {
-
     let build_guesser = BuildGuesser::from_db().await;
     let total = urls.len() as u32;
     let mut processed = 0;
