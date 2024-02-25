@@ -1,10 +1,10 @@
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
+use std::sync::Arc;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use gloo_console::log;
-use gloo_storage::{LocalStorage, Storage};
 
 use gloo_utils::window;
 use serde::{Deserialize, Serialize};
@@ -234,17 +234,6 @@ impl Component for BossDetails {
 
     fn create(_ctx: &Context<Self>) -> Self {
         let build_guesser = BuildGuesser::new();
-        let builds_stored = LocalStorage::get::<LocalStorageBuilds>("builds");
-        if builds_stored.is_err() || builds_stored.unwrap().version <= 0 {
-            let mut builds = LocalStorageBuilds {
-                builds: Default::default(),
-                version: 0,
-            };
-            for build in build_guesser.get_builds() {
-                builds.builds.insert(build.hash, build);
-            }
-            LocalStorage::set("builds", builds).unwrap();
-        }
         BossDetails {
             is_loading_details: false,
             loaded_logs: BossLogsData {
@@ -322,6 +311,12 @@ impl Component for BossDetails {
     }
 
     fn view(&self, ctx: &Context<Self>) -> Html {
+        // todo build_guesser from db
+        let build_guesser = Arc::new(BuildGuesser::new());
+        let build_guesser_q = build_guesser.clone();
+        let build_guesser_a = build_guesser.clone();
+        let build_guesser_o = build_guesser.clone();
+        let build_guesser_h = build_guesser.clone();
         log!(
             "[VIEW]  data has",
             self.loaded_logs.successful_logs.len(),
@@ -494,8 +489,8 @@ impl Component for BossDetails {
             ),
             TableHeaderEntry {
                 name: "Alac".to_string(),
-                content: Box::new(|row| {
-                    gen_player_build_icons(row, &BuildGuesser::new(), |player| {
+                content: Box::new(move |row| {
+                    gen_player_build_icons(row, &build_guesser_a, |player| {
                         player
                             .group_buff_generation
                             .get(&(GW2SkillID::AlacrityBuff as i32))
@@ -528,8 +523,8 @@ impl Component for BossDetails {
             },
             TableHeaderEntry {
                 name: "Quick".to_string(),
-                content: Box::new(|row| {
-                    gen_player_build_icons(row, &BuildGuesser::new(), |player| {
+                content: Box::new(move |row| {
+                    gen_player_build_icons(row, &build_guesser_q, |player| {
                         player
                             .group_buff_generation
                             .get(&(GW2SkillID::QuicknessBuff as i32))
@@ -568,8 +563,8 @@ impl Component for BossDetails {
             },
             TableHeaderEntry {
                 name: "Other".to_string(),
-                content: Box::new(|row| {
-                    gen_player_build_icons(row, &BuildGuesser::new(), |player| {
+                content: Box::new(move |row| {
+                    gen_player_build_icons(row, &build_guesser_o, |player| {
                         player
                             .group_buff_generation
                             .get(&(GW2SkillID::QuicknessBuff as i32))
@@ -657,9 +652,9 @@ impl Component for BossDetails {
             },
             TableHeaderEntry {
                 name: "#Healer".to_string(),
-                content: Box::new(|row| {
+                content: Box::new(move |row| {
                     let heal_count = row.data.players.iter().fold(0, |state, player| {
-                        let build = BuildGuesser::new().get_by_hash(player.build_hash);
+                        let build = build_guesser_h.get_by_hash(player.build_hash);
                         match build {
                             None => state,
                             Some(build) => {
