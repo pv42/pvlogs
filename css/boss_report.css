@@ -89,6 +89,7 @@ html[data-bs-theme="dark"] .icon-heal {
     box-sizing: content-box;
     margin: 1px;
     cursor: pointer;
+    border-radius: 50%;
 }
 
 .boss-nav-img-current {
@@ -101,6 +102,7 @@ html[data-bs-theme="dark"] .icon-heal {
     overflow: hidden;
     padding: 1px;
     margin: -1px;
+    border-radius: 50%;
 }
 
 #boss-img {

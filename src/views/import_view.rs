@@ -83,7 +83,8 @@ async fn import_logs(
     link: Scope<ImportView>,
     reprocess: bool,
 ) {
-    let build_guesser = BuildGuesser::new();
+
+    let build_guesser = BuildGuesser::from_db().await;
     let total = urls.len() as u32;
     let mut processed = 0;
     let mut imported = 0;
@@ -180,7 +181,6 @@ impl Component for ImportView {
                 let file_gloo = gloo_file::File::from(file_ws);
                 let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
                 let indexed_db = IdbHandle::open().await;
-                //let build_guesser = BuildGuesser::new();
                 let mut logs_to_load = vec![];
                 let lmc: LogManagerCache = serde_json::from_str(&string).unwrap();
                 let encounter_ids: HashSet<LMEncounter> =
