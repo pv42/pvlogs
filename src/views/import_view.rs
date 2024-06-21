@@ -107,6 +107,51 @@ async fn import_logs(
     }));
 }
 
+impl ImportView {
+    fn import_db_file_callback(link: Scope<Self>) -> Callback<MouseEvent> {
+        Callback::from(move |_| {
+            let link = link.clone();
+            let file_input = document().get_element_by_id("fileimportdb").unwrap();
+            let file_input = file_input.dyn_into::<web_sys::HtmlInputElement>().unwrap();
+            let file = match file_input.files() {
+                None => return,
+                Some(files) => match files.get(0) {
+                    None => return,
+                    Some(file) => file,
+                },
+            };
+            link.send_message(ImportViewMessage::ImportStart);
+            wasm_bindgen_futures::spawn_local(async move {
+                let file_ws = web_sys::File::from(file);
+                let file_gloo = gloo_file::File::from(file_ws);
+                let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
+                let logs: HashMap<String, ShortLogData> = serde_json::from_str(&string).unwrap();
+                let indexed_db = IdbHandle::open().await;
+                let total = logs.len() as u32;
+                let mut processed = 0;
+                let mut imported = 0;
+                let reprocess = false;
+                for (log_url, data) in logs {
+                    link.send_message(ImportViewMessage::ImportProgress(ImportProgressDetail {
+                        total_logs: total,
+                        processed_logs: processed,
+                        imported_logs: imported,
+                    }));
+                    if !(indexed_db.has_log_data(&log_url).await) || reprocess {
+                        indexed_db.add_log_data(&log_url, &data);
+                        imported += 1;
+                    }
+                    processed += 1;
+                }
+                link.send_message(ImportViewMessage::ImportDone(ImportDoneDetail {
+                    total_logs: total,
+                    imported_logs: imported,
+                }));
+            });
+        })
+    }
+}
+
 impl Component for ImportView {
     type Message = ImportViewMessage;
     type Properties = ImportViewProps;
@@ -171,17 +216,23 @@ impl Component for ImportView {
         let link6 = link.clone();
         let import_lmc_callback = Callback::from(move |_| {
             let link: Scope<ImportView> = link.clone();
-            link.send_message(ImportViewMessage::ImportStart);
             let file_input = document().get_element_by_id("filelogmanagerdb").unwrap();
             let file_input = file_input.dyn_into::<web_sys::HtmlInputElement>().unwrap();
-            let file = file_input.files().unwrap().get(0).unwrap();
+            let file = match file_input.files() {
+                None => return,
+                Some(files) => match files.get(0) {
+                    None => return,
+                    Some(file) => file,
+                },
+            };
+            link.send_message(ImportViewMessage::ImportStart);
             wasm_bindgen_futures::spawn_local(async move {
                 let file_ws = web_sys::File::from(file);
                 let file_gloo = gloo_file::File::from(file_ws);
-                let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
+                let string = gloo_file::futures::read_as_text(&file_gloo).await.expect("Failed to read file");
                 let indexed_db = IdbHandle::open().await;
                 let mut logs_to_load = vec![];
-                let lmc: LogManagerCache = serde_json::from_str(&string).unwrap();
+                let lmc: LogManagerCache = serde_json::from_str(&string).expect("Failed to deserialize log cache");
                 let encounter_ids: HashSet<LMEncounter> =
                     elite_insight_json::gw2_data::get_encounters()
                         .into_iter()
@@ -193,6 +244,7 @@ impl Component for ImportView {
                         && lml.dps_report_ei_upload.url.is_some()
                         && (lml.encounter_result == LMEncounterResult::Success || !SUCCESS_ONLY)
                     {
+                        // todo unwrap
                         logs_to_load.push(lml.dps_report_ei_upload.url.as_ref().unwrap().clone());
                     }
                 }
@@ -283,46 +335,7 @@ impl Component for ImportView {
                 import_logs(&indexed_db, &urls, link, false).await;
             })
         });
-        let import_file_callback = Callback::from(move |_| {
-            let link = link5.clone();
-            link.send_message(ImportViewMessage::ImportStart);
-            let file_input = document().get_element_by_id("fileimportdb").unwrap();
-            let file_input = file_input.dyn_into::<web_sys::HtmlInputElement>().unwrap();
-            let file = match file_input.files() {
-                None => return,
-                Some(files) => match files.get(0) {
-                    None => return,
-                    Some(file) => file,
-                },
-            };
-            wasm_bindgen_futures::spawn_local(async move {
-                let file_ws = web_sys::File::from(file);
-                let file_gloo = gloo_file::File::from(file_ws);
-                let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
-                let logs: HashMap<String, ShortLogData> = serde_json::from_str(&string).unwrap();
-                let indexed_db = IdbHandle::open().await;
-                let total = logs.len() as u32;
-                let mut processed = 0;
-                let mut imported = 0;
-                let reprocess = false;
-                for (log_url, data) in logs {
-                    link.send_message(ImportViewMessage::ImportProgress(ImportProgressDetail {
-                        total_logs: total,
-                        processed_logs: processed,
-                        imported_logs: imported,
-                    }));
-                    if !(indexed_db.has_log_data(&log_url).await) || reprocess {
-                        indexed_db.add_log_data(&log_url, &data);
-                        imported += 1;
-                    }
-                    processed += 1;
-                }
-                link.send_message(ImportViewMessage::ImportDone(ImportDoneDetail {
-                    total_logs: total,
-                    imported_logs: imported,
-                }));
-            });
-        });
+        let import_file_callback = Self::import_db_file_callback(link5);
         let export_callback = Callback::from(move |_| {
             let link = link6.clone();
             link.send_future(async {
