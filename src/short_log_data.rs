@@ -270,14 +270,14 @@ fn get_uptime_by_phases(
         .iter()
         .enumerate()
         .filter(|(_i, phase)| dps_phase_names.contains(&phase.name.as_str()))
-        .map(|(index, phase)| (index, phase.end - phase.start))
+        .map(|(index, phase)| (index, phase.get_duration()))
         .collect();
     let sum = phase_indices_and_len
         .iter()
-        .fold(0, |sum, (_, len)| sum + len) as f64;
+        .fold(Duration::zero(), |sum, (_, len)| sum + *len).num_milliseconds();
     let mut uptime = 0.0;
     for (index, len) in phase_indices_and_len {
-        uptime += player.get_buff_uptime_phase(buff_id, index) * len as f64 / sum;
+        uptime += player.get_buff_uptime_phase(buff_id, index) * len.num_milliseconds() as f64 / sum as f64;
     }
     uptime
 }
@@ -432,7 +432,7 @@ fn get_top_players_by_mechanic(
     mechanic_name: &str,
     count: usize,
     before_ms: Option<Duration>,
-    min_count: i32,
+    min_count: u32,
 ) -> Vec<EIPlayer> {
     let mechanic_counts =
         ei_data.get_mechanic_counts(mechanic_name, before_ms.map(|dur| dur.num_milliseconds()));

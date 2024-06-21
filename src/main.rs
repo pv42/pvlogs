@@ -21,7 +21,9 @@ use strum::IntoEnumIterator;
 #[cfg(not(target_family = "wasm"))]
 use elite_insight_json::dps_report_api::get_ei_data_cached;
 
+
 use anyhow;
+#[cfg(not(target_family = "wasm"))]
 use elite_insight_json::dps_report_api::{DpsReportApi, EliteInsightDataResult};
 use elite_insight_json::ei_dto::ei_actor::EIActor;
 use elite_insight_json::ei_dto::ei_data_types::EliteInsightData;
