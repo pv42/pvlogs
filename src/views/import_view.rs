@@ -229,10 +229,13 @@ impl Component for ImportView {
             wasm_bindgen_futures::spawn_local(async move {
                 let file_ws = web_sys::File::from(file);
                 let file_gloo = gloo_file::File::from(file_ws);
-                let string = gloo_file::futures::read_as_text(&file_gloo).await.expect("Failed to read file");
+                let string = gloo_file::futures::read_as_text(&file_gloo)
+                    .await
+                    .expect("Failed to read file");
                 let indexed_db = IdbHandle::open().await;
                 let mut logs_to_load = vec![];
-                let lmc: LogManagerCache = serde_json::from_str(&string).expect("Failed to deserialize log cache");
+                let lmc: LogManagerCache =
+                    serde_json::from_str(&string).expect("Failed to deserialize log cache");
                 let encounter_ids: HashSet<LMEncounter> =
                     elite_insight_json::gw2_data::get_encounters()
                         .into_iter()

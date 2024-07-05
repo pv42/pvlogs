@@ -2,11 +2,12 @@ use std::cmp::{max, min};
 use std::collections::HashMap;
 
 use chrono::{DateTime, Datelike, NaiveDate};
-use elite_insight_json::gw2_data;
+use elite_insight_json::gw2_data::{self, GW2SkillID};
 use gloo_console::log;
 use yew::prelude::*;
 use yew_bootstrap::component::Spinner;
 use yew_bootstrap::util::Color as BTSColor;
+use crate::views::boon_table::{BoonTable, BoonTableRowData};
 
 use crate::components::custom_header_accordion::{
     CustomHeaderAccordion, CustomHeaderAccordionItem,
@@ -68,22 +69,21 @@ impl Component for Timeline {
                 let mut logs_html = vec![];
                 let mut last_end = 0;
                 let mut wing_data: HashMap<i32, (DateTime<chrono::prelude::Utc>, DateTime<chrono::prelude::Utc>, Vec<&ShortLogInfo>)> = HashMap::new();
+                let mut boon_table_data = vec![];
                 for (index, log) in logs_sorted.iter().enumerate() {
                     let encounter = gw2_data::get_encounter_by_id(&log.data.boss_id);
                     let wing = encounter.clone().map(|enc| enc.wing).unwrap_or(0);
                     let name = encounter.map(|enc| enc.short_name).unwrap_or_else(||log.data.boss_id.clone());
                     let mut spacer_width = (log.data.start_time - last_end) as f64 / scale;
-                    let mut spacer_color = "#999";
                     if spacer_width > 400.0 {
                         spacer_width = 100.0;
-                        spacer_color = ""
                     }
                     logs_html.push(html!{
                         <>
                         if index > 0 {
                             <span class="timeline-spacer" style={format!("width: {spacer_width:.1}px;")}></span>
                         }
-                        <span style={format!("width: {:.1}px; display: inline-block; line-height: 16px; overflow: hidden; background:linear-gradient(var(--successful-bg-color) 80%, {} 20%); height: 40px;", log.data.duration as f64 / scale, WING_COLORS[wing as usize])}>{name}</span>
+                        <span style={format!("width: {:.1}px; display: inline-block; line-height: 16px; overflow: hidden; background:linear-gradient(var(--successful-bg-color) 80%, {} 20%); height: 40px;", log.data.duration as f64 / scale, WING_COLORS[wing as usize])}>{name.clone()}</span>
                         </>
                     });
                     last_end = log.data.start_time + log.data.duration;
@@ -94,7 +94,25 @@ impl Component for Timeline {
                         logs.push(log);
 
                     }).or_insert((log.data.get_start_time(), log.data.get_end_time(), vec![log]));
+                    let quickness1 = log.data.get_group_uptime( GW2SkillID::QuicknessBuff as i32, 1);
+                    let quickness2 = log.data.get_group_uptime( GW2SkillID::QuicknessBuff as i32, 2);
+                    let alac1 = log.data.get_group_uptime( GW2SkillID::AlacrityBuff as i32, 1);
+                    let alac2 = log.data.get_group_uptime( GW2SkillID::AlacrityBuff as i32, 2);
+                    let might1 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, 1);
+                    let might2 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, 2);
+                    if (log.data.boss_id != "bk" && log.data.boss_id != "tc" && log.data.boss_id != "esc" && log.data.boss_id != "trio" && log.data.boss_id != "rr") {
+                        boon_table_data.push(BoonTableRowData {
+                            boss_name: name,
+                            quickness1,
+                            quickness2,
+                            alac1,
+                            alac2,
+                            might1,
+                            might2,
+                        });
+                    }
                 }
+                log!("btl: {}", boon_table_data.len());
                 let mut wing_data: Vec<_>= wing_data.into_iter().collect();
                 wing_data.sort_by(|(_, (sa, _ ,_ )),(_, (sb, _ ,_ ))| sa.cmp(sb));
                 let start = logs_sorted.first().map(|log| log.data.get_start_time()).unwrap_or_default();
@@ -150,7 +168,7 @@ impl Component for Timeline {
                             </span>
                             { for logs_html}
                         </>
-                        }}>
+                    }}>
                         <div class="row justify-content-md-center">
                             <div class="col col-lg-2">
                                 <table>
@@ -180,6 +198,9 @@ impl Component for Timeline {
                                     { for wing_tables }
                                 </div>
                             </div>
+                        </div>
+                        <div class="row">
+                            <BoonTable data={boon_table_data} />
                         </div>
                     </CustomHeaderAccordionItem>
                 }

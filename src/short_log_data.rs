@@ -10,6 +10,7 @@ use elite_insight_json::{
         ei_actor::EIActor,
         ei_data_types::{EIPhase, EliteInsightData},
         ei_player::EIPlayer,
+        helper_types::PhaseIndex,
     },
     gw2_data::{self, DamageModID, GW2SkillID},
 };
@@ -274,16 +275,19 @@ fn get_uptime_by_phases(
         .collect();
     let sum = phase_indices_and_len
         .iter()
-        .fold(Duration::zero(), |sum, (_, len)| sum + *len).num_milliseconds();
+        .fold(Duration::zero(), |sum, (_, len)| sum + *len)
+        .num_milliseconds();
     let mut uptime = 0.0;
     for (index, len) in phase_indices_and_len {
-        uptime += player.get_buff_uptime_phase(buff_id, index) * len.num_milliseconds() as f64 / sum as f64;
+        uptime += player.get_buff_uptime_phase(buff_id, PhaseIndex(index))
+            * len.num_milliseconds() as f64
+            / sum as f64;
     }
     uptime
 }
 
 fn get_uptime_dps_phases(ei_data: &EliteInsightData, player: &EIPlayer, buff_id: i64) -> f64 {
-    match ei_data.fight_name.as_str() {
+    match ei_data.fight_name() {
         "Dhuum" | "Dhuum CM" => {
             let dps_phase_names = vec!["Dhuum Fight", "Ritual"];
             get_uptime_by_phases(&ei_data.phases, dps_phase_names, buff_id, player)
@@ -325,13 +329,13 @@ pub fn generate_short_log_data(
     let mut players = vec![];
     let mut tank_players = vec![];
     let mut special_players = vec![];
-    match ei_data.fight_name.as_str() {
+    match ei_data.fight_name() {
         "Soulless Horror CM" | "Soulless Horror" | "ag535 CM" => {
             tank_players = get_top_players_by_mechanic(ei_data, "Fixate", 2, None, 0);
         }
         "Qadim the Peerless" | "ag121" => {
             tank_players =
-                get_top_players_by_mechanic(ei_data, "Fixated", 1, Some(ei_data.duration / 2), 0);
+                get_top_players_by_mechanic(ei_data, "Fixated", 1, Some(ei_data.duration() / 2), 0);
             special_players = get_top_players_by_mechanic(ei_data, "Orb caught", 3, None, 0);
         }
         "Qadim" | "Qadim CM" => {
@@ -418,9 +422,9 @@ pub fn generate_short_log_data(
         });
     }
     let data = ShortLogData {
-        duration: ei_data.duration.num_milliseconds(),
-        is_cm: ei_data.is_cm,
-        start_time: ei_data.time_start_std.timestamp() * 1000,
+        duration: ei_data.duration().num_milliseconds(),
+        is_cm: ei_data.is_cm(),
+        start_time: ei_data.time_start().timestamp() * 1000,
         boss_id: boss_id.to_string(),
         players,
     };

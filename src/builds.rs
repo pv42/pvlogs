@@ -852,8 +852,10 @@ impl BuildGuesser {
         let is_quick = ei_player.get_squad_buff_generation_total(QuicknessBuff as i64) > 15.0;
         let is_alac = ei_player.get_squad_buff_generation_total(AlacrityBuff as i64) > 15.0;
         let is_heal = ei_player.healing_rank() >= 5;
-        let cdmg = ei_player.get_all_targets_condi_damage();
-        let pdmg = ei_player.get_all_targets_condi_damage();
+        let cdmg = ei_player
+            .get_all_targets_damage(elite_insight_json::ei_dto::helper_types::DamageType::Condi);
+        let pdmg = ei_player
+            .get_all_targets_damage(elite_insight_json::ei_dto::helper_types::DamageType::Power);
         let damage_type = if cdmg > pdmg { Condi } else { Power };
         let matches: Vec<&PlayerBuildData> = self
             .builds
