@@ -109,6 +109,10 @@ pub fn get_color_from_gradient(
     yellow_value: f64,
     green_value: f64,
 ) -> String {
+    // NaN check
+    if value != value {
+        return "".to_string();
+    }
     let max_green = Color {
         r: 0,
         g: 255,
