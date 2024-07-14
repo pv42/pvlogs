@@ -14,7 +14,7 @@ use yew_bootstrap::component::Button;
 use crate::builds::BuildGuesser;
 use crate::components::check_box::CheckBox;
 use crate::indexed_db_binding::IdbHandle;
-use crate::short_log_data::{generate_short_log_data, ShortLogData};
+use crate::short_log_data::{generate_short_log_data, OldShortLogData, ShortLogData};
 use crate::views::import_view::GetEIError::{DPSReportError, GlooNetError, SerdeError};
 use crate::views::import_view::ImportState::Initial;
 use elite_insight_json::dps_report_api::DPSReportUploads;
@@ -125,7 +125,21 @@ impl ImportView {
                 let file_ws = web_sys::File::from(file);
                 let file_gloo = gloo_file::File::from(file_ws);
                 let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
-                let logs: HashMap<String, ShortLogData> = serde_json::from_str(&string).unwrap();
+                let logs: HashMap<String, ShortLogData> = match serde_json::from_str(&string) {
+                    Ok(value) => value,
+                    Err(err) => {
+                        log!(
+                            "Failed to import, trying import as old format: ",
+                            err.to_string()
+                        );
+                        let logs_old: HashMap<String, OldShortLogData> =
+                            serde_json::from_str(&string).unwrap();
+                        logs_old
+                            .into_iter()
+                            .map(|(url, value)| (url, value.into()))
+                            .collect()
+                    }
+                };
                 let indexed_db = IdbHandle::open().await;
                 let total = logs.len() as u32;
                 let mut processed = 0;
@@ -138,7 +152,7 @@ impl ImportView {
                         imported_logs: imported,
                     }));
                     if !(indexed_db.has_log_data(&log_url).await) || reprocess {
-                        indexed_db.add_log_data(&log_url, &data);
+                        indexed_db.add_log_data(&log_url, &data).expect("Failed to add log data");
                         imported += 1;
                     }
                     processed += 1;
@@ -527,7 +541,9 @@ async fn import_to_idb(
         Ok(ei_data) => {
             let boss_id = log_url.split("_").last().unwrap();
             let sld = generate_short_log_data(&ei_data, boss_id, build_guesser);
-            indexed_db.add_log_data(log_url, &sld);
+            indexed_db
+                .add_log_data(log_url, &sld)
+                .map_err(|err| err.to_string())?;
             Ok(())
         }
         Err(err) => {

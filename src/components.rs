@@ -1,3 +1,4 @@
+pub mod boon_table;
 pub mod boss_details;
 pub mod build_filter;
 mod build_table;

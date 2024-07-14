@@ -4,7 +4,7 @@ use std::{
     vec,
 };
 
-use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use elite_insight_json::{
     ei_dto::{
         ei_actor::EIActor,
@@ -52,10 +52,39 @@ impl ShortLogPlayer {
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
+pub struct OldShortLogData {
+    pub duration: i64,
+    pub is_cm: bool,
+    pub start_time: i64,
+    pub boss_id: String,
+    pub players: Vec<ShortLogPlayer>,
+}
+
+impl From<OldShortLogData> for ShortLogData {
+    fn from(value: OldShortLogData) -> Self {
+        let date = Utc
+            .from_utc_datetime(
+                &NaiveDateTime::from_timestamp_opt(value.start_time / 1000, 0).unwrap(),
+            )
+            .date_naive();
+        let iso_week = date.iso_week();
+        ShortLogData {
+            duration: value.duration,
+            is_cm: value.is_cm,
+            start_time: value.start_time,
+            week: iso_week.week() + iso_week.year() as u32 * 100,
+            boss_id: value.boss_id,
+            players: value.players,
+        }
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
 pub struct ShortLogData {
     pub duration: i64,
     pub is_cm: bool,
     pub start_time: i64,
+    pub week: u32,
     pub boss_id: String,
     pub players: Vec<ShortLogPlayer>,
 }
@@ -427,6 +456,8 @@ pub fn generate_short_log_data(
         start_time: ei_data.time_start().timestamp() * 1000,
         boss_id: boss_id.to_string(),
         players,
+        week: ei_data.time_start().iso_week().week()
+            + ei_data.time_start().iso_week().year() as u32 * 100,
     };
     data
 }

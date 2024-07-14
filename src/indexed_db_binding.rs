@@ -1,3 +1,4 @@
+use chrono::IsoWeek;
 use gloo_console::log;
 use gloo_utils;
 use indexed_db_futures::idb_object_store::{IdbObjectStore, IdbObjectStoreParameters};
@@ -5,6 +6,7 @@ use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::future::IntoFuture;
 use std::hash::Hash;
+use std::sync::Arc;
 
 use gloo_utils::format::JsValueSerdeExt;
 
@@ -17,11 +19,15 @@ use web_sys::IdbTransactionMode::{Readonly, Readwrite};
 use web_sys::{DomException, IdbIndexParameters};
 
 use crate::builds::BuildGuesser;
+use crate::short_log_data::{OldShortLogData, ShortLogData};
 
 const LOGS_STORE_NAME: &str = "logs";
 const BUILDS_STORE_NAME: &str = "builds";
 const DB_NAME: &str = "LogsData";
-const DB_VERSION: u32 = 13;
+// v14: add week index to log entries
+// v15: same as 14
+// v16: same as 14
+const DB_VERSION: u32 = 16;
 
 pub struct IdbHandle {
     idbdb: IdbDatabase,
@@ -42,13 +48,28 @@ fn add_all_builds(store: IdbObjectStore<'_>) {
 
 impl<'db> IdbHandle {
     pub async fn open() -> IdbHandle {
+        let db = IdbDatabase::open(DB_NAME)
+            .expect("failed to open db open request")
+            .into_future()
+            .await
+            .expect("Failed to open db");
+        let old_version = db.version();
+        if old_version <= 13.0 {
+            log!("Migrating log storage");
+            Self::migrate_log_data::<OldShortLogData, ShortLogData>(&db).await.expect("Failed to migrate database log data");
+        }
+        drop(db);
         let mut db_req: OpenDbRequest =
             IdbDatabase::open_u32(DB_NAME, DB_VERSION).expect("failed to open db open request");
-
         db_req.set_on_upgrade_needed(Some(
-            |event: &IdbVersionChangeEvent| -> Result<(), JsValue> {
+            move |event: &IdbVersionChangeEvent| -> Result<(), JsValue> {
                 // Check if the object store exists; create it if it doesn't
-                log!("upgrading indexed db");
+                log!(
+                    "upgrading indexed db from version",
+                    event.old_version(),
+                    "to",
+                    event.new_version()
+                );
                 if event
                     .db()
                     .object_store_names()
@@ -78,7 +99,17 @@ impl<'db> IdbHandle {
                     .object_store_names()
                     .any(|store_name| store_name == LOGS_STORE_NAME)
                 {
-                    // event.db().delete_object_store(LOGS_STORE_NAME).unwrap();
+                    if event.old_version() <= 15.0 {
+                        log!("Adding week index to log storage");
+                        let t = event.transaction();
+                        let s = t.object_store(LOGS_STORE_NAME).unwrap();
+                        let mut params = IdbIndexParameters::new();
+                        params.unique(false);
+                        params.multi_entry(false);
+                        params.locale(None);
+                        s.create_index_with_params("week", &IdbKeyPath::str("week"), &params)
+                            .unwrap();
+                    }
                 }
                 if event
                     .db()
@@ -94,28 +125,59 @@ impl<'db> IdbHandle {
                     store
                         .create_index_with_params("boss_id", &IdbKeyPath::str("boss_id"), &params)
                         .unwrap();
+                    store
+                        .create_index_with_params("week", &IdbKeyPath::str("week"), &params)
+                        .unwrap();
                 }
                 Ok(())
             },
         ));
-        return IdbHandle {
+        let handle = IdbHandle {
             idbdb: db_req.into_future().await.expect("Failed to open db"),
         };
+        log!("Database version is", handle.idbdb.version());
+        return handle;
     }
 
-    pub fn add_log_data<T>(&self, url: &str, value: &T)
+    async fn migrate_log_data<O, N>(db: &IdbDatabase) -> Result<(), DomException>
+    where
+        O: Into<N> + for<'a> serde::Deserialize<'a>,
+        N: serde::Serialize,
+    {
+        let data: HashMap<String, O> = Self::get_all_logs_data_from_handle(db).await?;
+        for (url, old) in data {
+            let new: N = old.into();
+            Self::add_log_data_from_handle(db, &url, &new).unwrap();
+            log!("Migrated", url.clone());
+        }
+        Ok(())
+    }
+
+    pub fn add_log_data<T>(&self, url: &str, value: &T) -> Result<(), DomException>
     where
         T: ?Sized + serde::Serialize,
     {
-        let transaction = self
-            .idbdb
+        Self::add_log_data_from_handle(&self.idbdb, url, value)
+    }
+
+    pub fn add_log_data_from_handle<T>(
+        db: &IdbDatabase,
+        url: &str,
+        value: &T,
+    ) -> Result<(), DomException>
+    where
+        T: ?Sized + serde::Serialize,
+    {
+        let transaction = db
             .transaction_on_one_with_mode(LOGS_STORE_NAME, Readwrite)
             .unwrap();
-        let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
+        let store = transaction.object_store(LOGS_STORE_NAME)?;
         let js_value = <JsValue as JsValueSerdeExt>::from_serde(&value).unwrap();
         let key = url.split("dps.report/").last().unwrap();
-        store.put_key_val_owned(key, &js_value).unwrap();
+        store.put_key_val_owned(key, &js_value)?;
+        Ok(())
     }
+
     pub async fn has_log_data(&self, url: &str) -> bool {
         let transaction = self
             .idbdb
@@ -243,8 +305,16 @@ impl<'db> IdbHandle {
     where
         T: for<'a> serde::Deserialize<'a>,
     {
-        let transaction = self
-            .idbdb
+        IdbHandle::get_all_logs_data_from_handle(&self.idbdb).await
+    }
+
+    async fn get_all_logs_data_from_handle<T>(
+        db: &IdbDatabase,
+    ) -> Result<HashMap<String, T>, DomException>
+    where
+        T: for<'a> serde::Deserialize<'a>,
+    {
+        let transaction = db
             .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
             .unwrap();
         let store = transaction.object_store(LOGS_STORE_NAME)?;
@@ -261,14 +331,14 @@ impl<'db> IdbHandle {
         Ok(all_data)
     }
 
-    pub async fn get_logs_filtered_grouped<T, U, G>(
+    pub async fn get_logs_filtered_grouped<F, U, G>(
         &self,
-        filter: fn(&T) -> bool,
-        transformer: fn(String, T) -> U,
-        group_fn: fn(&T) -> G,
+        filter: fn(&F) -> bool,
+        transformer: fn(String, F) -> U,
+        group_fn: fn(&F) -> G,
     ) -> Option<HashMap<G, Vec<U>>>
     where
-        T: for<'a> serde::Deserialize<'a>,
+        F: for<'a> serde::Deserialize<'a>,
         G: Eq + Hash,
     {
         let transaction = self
@@ -303,8 +373,57 @@ impl<'db> IdbHandle {
                     return Some(result);
                 }
                 None => {
-                    log!("No value");
+                    log!("[DB FL] No value");
                     None
+                }
+            },
+            Err(value) => {
+                log!(value);
+                None
+            }
+        }
+    }
+
+    pub async fn get_logs_filtered_grouped_by_week<F, U>(
+        &self,
+        week: IsoWeek,
+        filter: fn(&F) -> bool,
+        transformer: fn(String, F) -> U,
+    ) -> Option<Vec<U>>
+    where
+        F: for<'a> serde::Deserialize<'a>,
+    {
+        let transaction = self
+            .idbdb
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
+            .unwrap();
+
+        let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
+        let range = JsValue::from_f64((week.week() + week.year() as u32 * 100) as f64);
+        let index = store.index("week").unwrap();
+        let cursor = index.open_cursor_with_range(&range).unwrap();
+        let db_result = cursor.await;
+        match db_result {
+            Ok(value) => match value {
+                Some(cursor_result) => {
+                    let mut result = vec![];
+                    loop {
+                        let url = cursor_result.primary_key().unwrap();
+                        let value = JsValueSerdeExt::into_serde(&cursor_result.value()).unwrap();
+                        if filter(&value) {
+                            let vt = transformer(url.as_string().unwrap(), value);
+                            result.push(vt);
+                        }
+                        if !cursor_result.continue_cursor().unwrap().await.unwrap() {
+                            break;
+                        }
+                    }
+                    log!("[DB FLWK RE]");
+                    return Some(result);
+                }
+                None => {
+                    // no logs in that week
+                    Some(vec![])
                 }
             },
             Err(value) => {

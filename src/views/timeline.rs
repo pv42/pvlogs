@@ -1,13 +1,13 @@
 use std::cmp::{max, min};
 use std::collections::HashMap;
 
-use chrono::{DateTime, Datelike, NaiveDate};
+use crate::components::boon_table::{BoonTable, BoonTableRowData};
+use chrono::{DateTime, Datelike, IsoWeek, NaiveDate, Utc};
 use elite_insight_json::gw2_data::{self, GW2SkillID};
 use gloo_console::log;
 use yew::prelude::*;
-use yew_bootstrap::component::Spinner;
+use yew_bootstrap::component::{Button, ButtonSize, Spinner};
 use yew_bootstrap::util::Color as BTSColor;
-use crate::views::boon_table::{BoonTable, BoonTableRowData};
 
 use crate::components::custom_header_accordion::{
     CustomHeaderAccordion, CustomHeaderAccordionItem,
@@ -17,8 +17,14 @@ use crate::components::pie_chart::{HtmlColor, PieChart};
 use crate::indexed_db_binding::IdbHandle;
 use crate::short_log_data::{ShortLogData, ShortLogInfo};
 
-pub struct TimelineMessage {
+pub enum TimelineMessage {
+    Loaded(LogsLoadedMsg),
+    Loading,
+}
+
+pub struct LogsLoadedMsg {
     logs: HashMap<NaiveDate, Vec<ShortLogInfo>>,
+    last_loaded_week: IsoWeek,
 }
 
 #[derive(Properties, PartialEq)]
@@ -27,6 +33,7 @@ pub struct TimelineProps {}
 pub struct Timeline {
     is_loading: bool,
     logs: Vec<(NaiveDate, Vec<ShortLogInfo>)>,
+    oldest_week_loaded: IsoWeek,
 }
 
 const WING_COLORS: [&'static str; 14] = [
@@ -42,19 +49,29 @@ impl Component for Timeline {
         Timeline {
             is_loading: true,
             logs: vec![],
+            oldest_week_loaded: Utc::now().iso_week(),
         }
     }
     fn update(&mut self, _ctx: &Context<Self>, msg: Self::Message) -> bool {
-        for (date, logs) in msg.logs {
-            self.logs.push((date, logs))
-        }
-        self.logs.sort_by(|(date1, _), (date2, _)| date2.cmp(date1));
-        self.is_loading = false;
+        match msg {
+            TimelineMessage::Loaded(msg) => {
+                for (date, logs) in msg.logs {
+                    self.logs.push((date, logs))
+                }
+                self.logs.sort_by(|(date1, _), (date2, _)| date2.cmp(date1));
+                self.oldest_week_loaded = msg.last_loaded_week;
+                self.is_loading = false;
 
-        true
+                true
+            }
+            TimelineMessage::Loading => {
+                self.is_loading = true;
+                true
+            }
+        }
     }
-    fn view(&self, _ctx: &Context<Self>) -> Html {
-        if self.is_loading {
+    fn view(&self, ctx: &Context<Self>) -> Html {
+        if self.is_loading && self.logs.len() == 0 {
             html! {
                 <div class="d-flex align-items-center justify-content-center mt-3">
                     <strong>{"Loading ..."}</strong>
@@ -100,7 +117,7 @@ impl Component for Timeline {
                     let alac2 = log.data.get_group_uptime( GW2SkillID::AlacrityBuff as i32, 2);
                     let might1 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, 1);
                     let might2 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, 2);
-                    if (log.data.boss_id != "bk" && log.data.boss_id != "tc" && log.data.boss_id != "esc" && log.data.boss_id != "trio" && log.data.boss_id != "rr") {
+                    if log.data.boss_id != "bk" && log.data.boss_id != "tc" && log.data.boss_id != "esc" && log.data.boss_id != "trio" && log.data.boss_id != "rr" {
                         boon_table_data.push(BoonTableRowData {
                             boss_name: name,
                             quickness1,
@@ -112,7 +129,6 @@ impl Component for Timeline {
                         });
                     }
                 }
-                log!("btl: {}", boon_table_data.len());
                 let mut wing_data: Vec<_>= wing_data.into_iter().collect();
                 wing_data.sort_by(|(_, (sa, _ ,_ )),(_, (sb, _ ,_ ))| sa.cmp(sb));
                 let start = logs_sorted.first().map(|log| log.data.get_start_time()).unwrap_or_default();
@@ -205,46 +221,86 @@ impl Component for Timeline {
                     </CustomHeaderAccordionItem>
                 }
             });
+            //let current_logs = self.logs;
+            let current_last_loaded_week = self.oldest_week_loaded;
+            let link = ctx.link().clone();
+            let load_older_logs = {
+                Callback::from(move |_: _| {
+                    link.send_message(TimelineMessage::Loading);
+                    link.send_future(async move {
+                        let logs = Self::load_logs(current_last_loaded_week).await;
+                        logs
+                    })
+                })
+            };
             html! {
                 <div class="overflow-auto">
                     <div class="container mt-2" >
-                    <CustomHeaderAccordion id={format!("extra-data")}>
-                    { for days }
-                    </CustomHeaderAccordion>
-                </div>
+                        <CustomHeaderAccordion id={format!("extra-data")}>
+                        { for days }
+                        </CustomHeaderAccordion>
+                        <div class="d-flex align-items-center justify-content-center mt-3">
+                        if self.is_loading {
+                            <Spinner style={BTSColor::Primary} class="ms-3"/>
+                        } else {
+                            <Button text="Load older logs" onclick={load_older_logs} size={ButtonSize::Large}/>
+                        }
+                        </div>
+                    </div>
                 </div>
             }
         }
     }
     fn rendered(&mut self, ctx: &Context<Self>, first_render: bool) {
         if first_render {
-            ctx.link().send_future(async move {
-                let indexed_db = IdbHandle::open().await;
-                log!("Loading timeline logs ...");
-                let logs = indexed_db
-                    .get_logs_filtered_grouped(
-                        |log: &ShortLogData| {
-                            let log_date = log.date();
-                            log_date.year() >= 2023
-                                && gw2_data::get_encounter_by_id(&log.boss_id)
-                                    .map(|log| log.wing)
-                                    .unwrap_or(11)
-                                    <= 10
-                        },
-                        |log_id, data| ShortLogInfo {
-                            url: format!("https://dps.report/{}", log_id),
-                            data,
-                        },
-                        |log| log.date(),
-                    )
-                    .await;
-                TimelineMessage {
-                    logs: logs.unwrap(),
-                }
-            });
+            let oldest_week = self.oldest_week_loaded;
+            ctx.link()
+                .send_future(async move { Self::load_logs(oldest_week).await });
             self.is_loading = true;
-        } else {
-            //nothing
         }
+    }
+}
+
+impl Timeline {
+    async fn load_logs(oldest_week: IsoWeek) -> TimelineMessage {
+        let indexed_db = IdbHandle::open().await;
+        log!("Loading timeline logs ...");
+        let mut logs = HashMap::new();
+        let num_weeks = 10;
+        let mut week = oldest_week;
+        for _ in 0..num_weeks {
+            let logs_week = indexed_db
+                .get_logs_filtered_grouped_by_week(
+                    week,
+                    |log: &ShortLogData| {
+                        gw2_data::get_encounter_by_id(&log.boss_id)
+                            .map(|log| log.wing)
+                            .unwrap_or(11)
+                            <= 10
+                    },
+                    |log_id: String, data| ShortLogInfo {
+                        url: format!("https://dps.report/{}", log_id),
+                        data,
+                    },
+                )
+                .await;
+            match logs_week {
+                Some(logs_week) => {
+                    for log in logs_week {
+                        logs.entry(log.data.date())
+                            .and_modify(|v: &mut Vec<ShortLogInfo>| v.push(log.clone()))
+                            .or_insert(vec![log]);
+                    }
+                }
+                _ => (),
+            }
+            let mon = NaiveDate::from_isoywd_opt(week.year(), week.week(), chrono::Weekday::Mon)
+                .expect("Invalid week date");
+            week = mon.pred_opt().expect("Invalid Date").iso_week()
+        }
+        TimelineMessage::Loaded(LogsLoadedMsg {
+            logs,
+            last_loaded_week: week,
+        })
     }
 }
