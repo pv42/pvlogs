@@ -840,7 +840,7 @@ impl BuildGuesser {
         let fallback_index = builds
             .iter()
             .position(|build| build.hash == 0)
-            .expect("No fallback build found");
+            .expect("There should be fallback build with hash 0 in the database.");
         let fallback_build = builds.remove(fallback_index);
         BuildGuesser {
             builds,

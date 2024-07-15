@@ -36,9 +36,9 @@ pub fn build_filter(BuildFilterProps { filterer_builds }: &BuildFilterProps) -> 
     };*/
 
     /*let autocomplete_suggestions: Vec<String> = available_build_names
-        .into_iter()
-        .filter(|build_name| build_name.starts_with(value.as_str()))
-        .collect();*/
+    .into_iter()
+    .filter(|build_name| build_name.starts_with(value.as_str()))
+    .collect();*/
     /*let autocomplete_suggestions_html = autocomplete_suggestions.iter().map(|sug| {
         html! {
             <li>{sug.clone()}</li>

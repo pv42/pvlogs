@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::{Display, Formatter};
 
-use gloo_console::{error, log};
+use gloo_console::{error, log, warn};
 use gloo_file::{Blob, ObjectUrl};
 use gloo_net::http::Request;
 use gloo_utils::document;
@@ -18,7 +18,7 @@ use crate::short_log_data::{generate_short_log_data, OldShortLogData, ShortLogDa
 use crate::views::import_view::GetEIError::{DPSReportError, GlooNetError, SerdeError};
 use crate::views::import_view::ImportState::Initial;
 use elite_insight_json::dps_report_api::DPSReportUploads;
-use elite_insight_json::ei_dto::ei_data_types::EliteInsightData;
+use elite_insight_json::ei_dto::ei_data_types::{EliteInsightData, EliteInsightOrDPSReportError};
 use elite_insight_json::log_manager::{LMEncounter, LMEncounterResult, LogManagerCache};
 
 pub struct ImportView {
@@ -132,12 +132,28 @@ impl ImportView {
                             "Failed to import, trying import as old format: ",
                             err.to_string()
                         );
-                        let logs_old: HashMap<String, OldShortLogData> =
-                            serde_json::from_str(&string).unwrap();
-                        logs_old
-                            .into_iter()
-                            .map(|(url, value)| (url, value.into()))
-                            .collect()
+                        let logs_old =
+                            serde_json::from_str::<HashMap<String, OldShortLogData>>(&string);
+                        match logs_old {
+                            //:
+                            Ok(logs_old) => logs_old
+                                .into_iter()
+                                .map(|(url, value)| (url, value.into()))
+                                .collect(),
+                            Err(err) => {
+                                link.send_message(ImportViewMessage::ImportErrorMessage(format!(
+                                    "Database file is invalid: {err}"
+                                )));
+                                link.send_message(ImportViewMessage::ImportDone(
+                                    ImportDoneDetail {
+                                        total_logs: 0,
+                                        imported_logs: 0,
+                                    },
+                                ));
+                                warn!(err.to_string());
+                                return;
+                            }
+                        }
                     }
                 };
                 let indexed_db = IdbHandle::open().await;
@@ -250,8 +266,21 @@ impl Component for ImportView {
                     .expect("Failed to read file");
                 let indexed_db = IdbHandle::open().await;
                 let mut logs_to_load = vec![];
-                let lmc: LogManagerCache =
-                    serde_json::from_str(&string).expect("Failed to deserialize log cache");
+                let lmc: LogManagerCache = match serde_json::from_str(&string) {
+                    Ok(lmc) => lmc,
+                    Err(err) => {
+                        warn!(err.to_string());
+                        link.send_message(ImportViewMessage::ImportErrorMessage(format!(
+                            "Invalid Log Manager Data File: {err}"
+                        )));
+                        link.send_message(ImportViewMessage::ImportDone(ImportDoneDetail {
+                            total_logs: 0,
+                            imported_logs: 0,
+                        }));
+                        return;
+                    }
+                };
+
                 let encounter_ids: HashSet<LMEncounter> =
                     elite_insight_json::gw2_data::get_encounters()
                         .into_iter()
@@ -582,13 +611,14 @@ async fn get_ei_data(dps_report_url: &str) -> Result<EliteInsightData, GetEIErro
     return match req {
         Ok(resp) => {
             let data = resp.text().await.unwrap();
-            let parsed = serde_json::from_str(&*data);
+            let parsed = serde_json::from_str::<EliteInsightOrDPSReportError>(&*data);
             match parsed {
-                Ok(response) => {
-                    match response {
-                        ei_data => Ok(ei_data), //EliteInsightOrDPSReportError::Error(err) => { Err(DPSReportError(err)) }
+                Ok(response) => match response {
+                    EliteInsightOrDPSReportError::Data(ei_data) => Ok(ei_data),
+                    EliteInsightOrDPSReportError::Error(err) => {
+                        Err(GetEIError::DPSReportError(err))
                     }
-                }
+                },
                 Err(err) => Err(SerdeError(err)),
             }
         }

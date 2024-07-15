@@ -195,7 +195,7 @@ impl<'db> IdbHandle {
                 None => false,
                 Some(_) => true,
             },
-            Err(..) => false,
+            Err(_) => false,
         }
     }
 
