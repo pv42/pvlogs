@@ -8,8 +8,6 @@ use yew_bootstrap::component::ButtonGroup;
 use yew_bootstrap::component::ButtonSize;
 use yew_router::prelude::*;
 
-use crate::builds::DamageType;
-use crate::builds::PlayerBuildData;
 use crate::components::boss_details::BossDetails;
 use crate::components::boss_details::{LogCountData, LogDateFilter, LogModeFilter};
 use crate::components::build_filter::BuildFilter;
@@ -24,7 +22,7 @@ pub struct BossViewProps {
 
 #[function_component(BossView)]
 pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
-    let cholo = PlayerBuildData::new(
+    /*let cholo = PlayerBuildData::new(
         "Condi Holo",
         "Holosmith",
         DamageType::Condi,
@@ -37,7 +35,7 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         DamageType::Power,
         Some("https://snowcrows.com/builds/raids/ranger/power-soulbeast".to_string()),
         Some(42662),
-    );
+    );*/
     let filter_builds = use_state(|| vec![/*psb*/]);
 
     let selected_boss = use_state(|| match boss_id {

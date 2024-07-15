@@ -1,5 +1,4 @@
-use chrono::TimeZone;
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::{DateTime, Utc};
 use cmp::Ordering;
 use gloo_utils::window;
 use std::cmp;
@@ -174,7 +173,7 @@ impl Component for BuildView {
                             TableHeaderEntry::sortable_w(
                                 "Date".to_string(),
                                 Box::new(|row: &ShortLogInfo| {
-                                    let date: DateTime<Utc> = Utc.from_utc_datetime(&NaiveDateTime::from_timestamp_opt(row.data.start_time / 1000, 0).unwrap());
+                                    let date: DateTime<Utc> = DateTime::from_timestamp_millis(row.data.start_time).expect("Failed to convert timestamp");
                                     html! {date.format("%d.%m.%Y")}
                                 }),
                                 Box::new(|a, b| a.data.start_time.cmp(&b.data.start_time)),

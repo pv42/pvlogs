@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::sync::Arc;
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use gloo_console::log;
 
 use gloo_utils::window;
@@ -470,9 +470,7 @@ impl Component for BossDetails {
             TableHeaderEntry::sortable_w(
                 "Date".to_string(),
                 Box::new(|row: &ShortLogInfoProp| {
-                    let date: DateTime<Utc> = Utc.from_utc_datetime(
-                        &NaiveDateTime::from_timestamp_opt(row.data.start_time / 1000, 0).unwrap(),
-                    );
+                    let date: DateTime<Utc> = DateTime::from_timestamp_millis(row.data.start_time).expect("Failed to convert timestamp");
                     html! {date.format("%d.%m.%Y")}
                 }),
                 Box::new(|a, b| a.data.start_time.cmp(&b.data.start_time)),

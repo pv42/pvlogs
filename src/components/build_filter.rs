@@ -1,5 +1,5 @@
-use gloo_utils::document;
-use wasm_bindgen::JsCast;
+//use gloo_utils::document;
+//use wasm_bindgen::JsCast;
 use yew::{function_component, html, Callback, Html, Properties};
 
 use crate::builds::PlayerBuildData;
@@ -11,11 +11,11 @@ pub struct BuildFilterProps {
 
 #[function_component(BuildFilter)]
 pub fn build_filter(BuildFilterProps { filterer_builds }: &BuildFilterProps) -> Html {
-    let available_build_names = vec![
+    /*let available_build_names = vec![
         "Condi Holo".to_string(),
         "Power Holo".to_string(),
         "Power Weaver".to_string(),
-    ];
+    ];*/
     let remove_tag = {
         let tags = filterer_builds.clone();
         move |tag: &String| {
@@ -29,16 +29,16 @@ pub fn build_filter(BuildFilterProps { filterer_builds }: &BuildFilterProps) -> 
             tags.set(new_tags);
         }
     };
-    let txt_build_filter = document().get_element_by_id("txtBuildFilter");
-    let value: String = match txt_build_filter {
+    //let txt_build_filter = document().get_element_by_id("txtBuildFilter");
+    /*let value: String = match txt_build_filter {
         None => "".to_string(),
         Some(x) => x.dyn_into::<web_sys::HtmlInputElement>().unwrap().value(),
-    };
+    };*/
 
-    let autocomplete_suggestions: Vec<String> = available_build_names
+    /*let autocomplete_suggestions: Vec<String> = available_build_names
         .into_iter()
         .filter(|build_name| build_name.starts_with(value.as_str()))
-        .collect();
+        .collect();*/
     /*let autocomplete_suggestions_html = autocomplete_suggestions.iter().map(|sug| {
         html! {
             <li>{sug.clone()}</li>

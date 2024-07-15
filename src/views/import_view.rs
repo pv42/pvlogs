@@ -152,7 +152,9 @@ impl ImportView {
                         imported_logs: imported,
                     }));
                     if !(indexed_db.has_log_data(&log_url).await) || reprocess {
-                        indexed_db.add_log_data(&log_url, &data).expect("Failed to add log data");
+                        indexed_db
+                            .add_log_data(&log_url, &data)
+                            .expect("Failed to add log data");
                         imported += 1;
                     }
                     processed += 1;
@@ -364,9 +366,9 @@ impl Component for ImportView {
         let hot_callback = Callback::from(move |(v, id): (bool, String)| {
             log!("hot", id, v);
         });
-        let pof_callback = Callback::from(move |(v, id): (bool, String)| {
+        /*let pof_callback = Callback::from(move |(v, id): (bool, String)| {
             log!("pof", id, v);
-        });
+        });*/
         let error_rows: Vec<Html> = self
             .import_error_text
             .split("\n")
@@ -519,16 +521,6 @@ impl Component for ImportView {
         </div>
         };
     }
-}
-
-async fn get_lm_cache() -> LogManagerCache {
-    let req = Request::get("/logs/lmc").send();
-    let mut data = req.await.unwrap().text().await.unwrap();
-    if data.chars().next().unwrap() != '{' {
-        // strip a weird unicode char
-        data = data[3..].to_string()
-    }
-    return serde_json::from_str(&*data).expect("JSON was not well-formatted");
 }
 
 async fn import_to_idb(

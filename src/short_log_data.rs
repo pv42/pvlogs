@@ -4,7 +4,7 @@ use std::{
     vec,
 };
 
-use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use elite_insight_json::{
     ei_dto::{
         ei_actor::EIActor,
@@ -62,10 +62,8 @@ pub struct OldShortLogData {
 
 impl From<OldShortLogData> for ShortLogData {
     fn from(value: OldShortLogData) -> Self {
-        let date = Utc
-            .from_utc_datetime(
-                &NaiveDateTime::from_timestamp_opt(value.start_time / 1000, 0).unwrap(),
-            )
+        let date = DateTime::from_timestamp_millis(value.start_time)
+            .expect("Failed to convert timestamp")
             .date_naive();
         let iso_week = date.iso_week();
         ShortLogData {
@@ -91,10 +89,9 @@ pub struct ShortLogData {
 
 impl ShortLogData {
     pub fn date(&self) -> NaiveDate {
-        Utc.from_utc_datetime(
-            &NaiveDateTime::from_timestamp_opt(self.start_time / 1000, 0).unwrap(),
-        )
-        .date_naive()
+        DateTime::from_timestamp_millis(self.start_time)
+            .expect("Failed to convert timestamp")
+            .date_naive()
     }
 
     pub fn get_group_uptime(&self, skill_id: i32, sub_group: i32) -> f64 {
@@ -262,16 +259,11 @@ impl ShortLogData {
             .find(|p| player_names.contains(&p.name.as_str()))
     }
     pub fn get_end_time(&self) -> DateTime<Utc> {
-        let usecs: i64 = self.start_time + self.duration;
-        let naive =
-            NaiveDateTime::from_timestamp_opt(usecs / 1000, ((usecs % 1000) * 1_000_000) as u32)
-                .expect("Invalid datetime");
-        Utc.from_utc_datetime(&naive)
+        let msecs: i64 = self.start_time + self.duration;
+        DateTime::from_timestamp_millis(msecs).expect("Failed to convert timestamp")
     }
     pub fn get_start_time(&self) -> DateTime<Utc> {
-        let naive =
-            NaiveDateTime::from_timestamp_opt(self.start_time / 1000, 0).expect("Invalid datetime");
-        Utc.from_utc_datetime(&naive)
+        DateTime::from_timestamp_millis(self.start_time).expect("Failed to convert timestamp")
     }
     pub fn get_duration(&self) -> Duration {
         Duration::milliseconds(self.duration)

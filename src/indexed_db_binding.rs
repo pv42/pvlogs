@@ -6,7 +6,6 @@ use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::future::IntoFuture;
 use std::hash::Hash;
-use std::sync::Arc;
 
 use gloo_utils::format::JsValueSerdeExt;
 
@@ -56,7 +55,9 @@ impl<'db> IdbHandle {
         let old_version = db.version();
         if old_version <= 13.0 {
             log!("Migrating log storage");
-            Self::migrate_log_data::<OldShortLogData, ShortLogData>(&db).await.expect("Failed to migrate database log data");
+            Self::migrate_log_data::<OldShortLogData, ShortLogData>(&db)
+                .await
+                .expect("Failed to migrate database log data");
         }
         drop(db);
         let mut db_req: OpenDbRequest =
