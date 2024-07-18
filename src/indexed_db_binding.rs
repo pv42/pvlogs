@@ -53,7 +53,7 @@ impl<'db> IdbHandle {
             .await
             .expect("Failed to open db");
         let old_version = db.version();
-        if old_version <= 13.0 {
+        if old_version <= 13.0 && db.object_store_names().any(|store_name| store_name == LOGS_STORE_NAME){
             log!("Migrating log storage");
             Self::migrate_log_data::<OldShortLogData, ShortLogData>(&db)
                 .await
@@ -136,7 +136,9 @@ impl<'db> IdbHandle {
         let handle = IdbHandle {
             idbdb: db_req.into_future().await.expect("Failed to open db"),
         };
-        log!("Database version is", handle.idbdb.version());
+        if handle.idbdb.version() != old_version {
+            log!("Upgraded database, version is now", handle.idbdb.version());
+        }
         return handle;
     }
 

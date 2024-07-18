@@ -306,10 +306,25 @@ impl Component for ImportView {
                 .unwrap()
                 .dyn_into::<web_sys::HtmlInputElement>()
                 .unwrap()
-                .value(); //"j4feo8ki9qg3dgdhi2r2c43dqnmfra8q".to_string();
+                .value();
             link.send_message(ImportViewMessage::ImportStart);
             wasm_bindgen_futures::spawn_local(async move {
-                let mut urls = get_dps_report_uploads(user_token).await.unwrap();
+                let mut urls = match get_dps_report_uploads(user_token).await {
+                    Ok(urls) => urls,
+                    Err(err) => {
+                        link.send_message(ImportViewMessage::ImportErrorMessage(format!(
+                            "Failed to get uploads from dps.report: {err}"
+                        )));
+                        link.send_message(ImportViewMessage::ImportDone(
+                            ImportDoneDetail {
+                                total_logs: 0,
+                                imported_logs: 0,
+                            },
+                        ));
+                        warn!(err);
+                        return
+                    }
+                };
                 let encounter_sids: HashSet<String> =
                     elite_insight_json::gw2_data::get_encounters()
                         .into_iter()
@@ -629,7 +644,7 @@ async fn get_ei_data(dps_report_url: &str) -> Result<EliteInsightData, GetEIErro
     };
 }
 
-async fn get_dps_report_uploads(user_token: String) -> Option<Vec<String>> {
+async fn get_dps_report_uploads(user_token: String) -> Result<Vec<String>, String> {
     // this success only
     let mut pages = 1;
     let mut page = 1;
@@ -653,18 +668,12 @@ async fn get_dps_report_uploads(user_token: String) -> Option<Vec<String>> {
                             }
                         }
                     }
-                    Err(err) => {
-                        error!(err.to_string());
-                        return None;
-                    }
+                    Err(err) => return Err(err.to_string())
                 }
             }
-            Err(err) => {
-                error!(err.to_string());
-                return None;
-            }
+            Err(err) => return Err(err.to_string())
         }
         page += 1;
     }
-    Some(urls)
+    Ok(urls)
 }
