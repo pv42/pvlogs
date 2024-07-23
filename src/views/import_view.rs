@@ -95,7 +95,8 @@ async fn import_logs(
         }));
         if !(indexed_db.has_log_data(&log_url).await) || reprocess {
             match import_to_idb(&indexed_db, &log_url, &build_guesser).await {
-                Ok(_) => imported += 1,
+                Ok(true) => imported += 1,
+                Ok(false) => (),
                 Err(err_msg) => link.send_message(ImportViewMessage::ImportErrorMessage(err_msg)),
             }
         }
@@ -571,16 +572,20 @@ async fn import_to_idb(
     indexed_db: &IdbHandle,
     log_url: &str,
     build_guesser: &BuildGuesser,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let ei_data = get_ei_data(log_url).await;
     match ei_data {
         Ok(ei_data) => {
-            let boss_id = log_url.split("_").last().unwrap();
-            let sld = generate_short_log_data(&ei_data, boss_id, build_guesser);
-            indexed_db
-                .add_log_data(log_url, &sld)
-                .map_err(|err| err.to_string())?;
-            Ok(())
+            if ei_data.success() {
+                let boss_id = log_url.split("_").last().unwrap();
+                let sld = generate_short_log_data(&ei_data, boss_id, build_guesser);
+                indexed_db
+                    .add_log_data(log_url, &sld)
+                    .map_err(|err| err.to_string())?;
+                Ok(true)
+            } else { 
+                Ok(false)
+            }
         }
         Err(err) => {
             error!("Could not add ", log_url, err.to_string());
@@ -651,7 +656,7 @@ async fn get_dps_report_uploads(user_token: String) -> Result<Vec<String>, Strin
     let mut urls = Vec::new();
     while page <= pages {
         let url = format!(
-            "https://dps.report/getUploads?page={}&userToken={}",
+            "https://dps.report/getUploads?page={}&userToken={}&perPage=1000",
             page, user_token
         );
         let req = Request::get(&url).send().await;

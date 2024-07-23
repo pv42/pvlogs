@@ -754,6 +754,21 @@ impl Component for BossDetails {
                 }
             })
         };
+        let boss_specific = match self.displayed_boss {
+            Some(LMEncounter::VG) => "Tank has a purple outline.",
+            Some(LMEncounter::Gorseval) => "Tank has a purple outline.",
+            Some(LMEncounter::KC) => "Tank has a purple outline.",
+            Some(LMEncounter::Deimos) => "Tank has a purple outline.",
+            Some(LMEncounter::Xera) => "Only main fight phases are taken into account. Tank has a purple outline.",
+            Some(LMEncounter::SH) => "Tanks have a purple outline.",
+            Some(LMEncounter::Dhuum) => "Only the main fight and the ritual phase are taken into account. Tank has a purple outline.",
+            Some(LMEncounter::Qadim) => "Only the main Qadim phases and the main add phases (Hydra, Destroyer, Wyverns) are taken into account. Players entering the lamp at least twice have a green outline.",
+            Some(LMEncounter::Adina) => "Only times when either a Hand or Adina is vulnerable are taken into acoount.",
+            Some(LMEncounter::Sabir) => "Platform transition times are not taken into acoount.",
+            Some(LMEncounter::QTP) => "Pylon kiters have a green outline. Tank has a purple outline.",
+            Some(_) => "-",
+            None => "",
+        };
         html! {
             <div class="container">
                 <ul class="nav nav-tabs" role="tablist">
@@ -828,6 +843,8 @@ impl Component for BossDetails {
                         {"Number of logs: "} { format!("{}", successful_log_sorted.len())}
                         <br/>
                         {"Avg % of benchmark: "} { format!("{:.1}%",avg_dps_of_bench_sum / avg_dps_of_bench_count as f64 * 100.0)}
+                        <br/>
+                        {"Boss specific information: "} { boss_specific }
                     }
                     </div>
                     <div class="healer_count_stats">
