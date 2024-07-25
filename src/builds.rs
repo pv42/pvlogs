@@ -223,7 +223,19 @@ impl BuildGuesser {
                 Some(34271),
             ),
             PlayerBuildData::new_complex(
-                "Quickness Chrono",
+                "Condi Alac Chrono",
+                "Chronomancer",
+                true,
+                false,
+                Condi,
+                vec![],
+                Some(
+                    "https://snowcrows.com/builds/raids/mesmer/condition-boon-chronomancer".to_string(),
+                ),
+                Some(33455),
+            ),
+            PlayerBuildData::new_complex(
+                "Power Quickness Chrono",
                 "Chronomancer",
                 false,
                 true,
@@ -245,7 +257,7 @@ impl BuildGuesser {
                     "https://snowcrows.com/builds/raids/mesmer/condition-quickness-chronomancer"
                         .to_string(),
                 ),
-                None,
+                Some(33455),
             ),
             PlayerBuildData::new(
                 "Power Chrono",
