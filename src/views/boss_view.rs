@@ -332,7 +332,7 @@ pub fn bosses_nav(
                 let on_click = on_click.clone();
                 let boss = boss.clone();
                 let navigator = navigator.clone();
-                let push_path = push_path.clone();
+                let push_path = *push_path;
                 Callback::from(move |_: _| {
                     let nav = navigator.clone();
                     if push_path {
@@ -343,12 +343,12 @@ pub fn bosses_nav(
                     on_click.emit(boss.clone())
                 })
             };
-            let class;
-            if current_boss.as_ref().is_some() && current_boss.as_ref().unwrap() == boss {
-                class = classes!("boss-nav-img-current");
+            let class = if current_boss.as_ref().is_some() && current_boss.as_ref().unwrap() == boss
+            {
+                classes!("boss-nav-img-current")
             } else {
-                class = classes!("boss-nav-img");
-            }
+                classes!("boss-nav-img")
+            };
             html! {
                 <img class={class} onclick={on_boss_select} title={boss.name.clone()}
                     src={format!("/img/boss/{}.png", boss.name_id)} alt= {boss.name_id.clone()} />
@@ -384,7 +384,7 @@ pub fn bosses_nav2(
                 let on_click = on_click.clone();
                 let boss = boss.clone();
                 let navigator = navigator.clone();
-                let push_path = push_path.clone();
+                let push_path = *push_path;
                 Callback::from(move |_: _| {
                     let nav = navigator.clone();
                     if push_path {
@@ -395,12 +395,12 @@ pub fn bosses_nav2(
                     on_click.emit(boss.clone())
                 })
             };
-            let class;
-            if current_boss.as_ref().is_some() && current_boss.as_ref().unwrap() == boss {
-                class = classes!("boss-nav-img-current");
+            let class = if current_boss.as_ref().is_some() && current_boss.as_ref().unwrap() == boss
+            {
+                classes!("boss-nav-img-current")
             } else {
-                class = classes!("boss-nav-img");
-            }
+                classes!("boss-nav-img")
+            };
             html! {
                 <img class={class} onclick={on_boss_select} title={boss.name.clone()}
                     src={format!("/img/boss/{}.png", boss.name_id)} alt= {boss.name_id.clone()} />

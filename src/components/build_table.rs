@@ -60,10 +60,9 @@ pub fn build_table(
             dps_max: build_dps_max[build_name],
             cc_avg: build_cc_sum[build_name] / (*count as f64),
             dps_data: dps_data.clone(),
-            uptime_avg: match build_uptime_sum {
-                None => None,
-                Some(uptimes) => Some(uptimes[build_name] / (*count as f64)),
-            },
+            uptime_avg: build_uptime_sum
+                .as_ref()
+                .map(|uptimes| uptimes[build_name] / (*count as f64)),
             total_max_dps: *total_max_dps,
             dps_of_benchamrk: build.benchmark.map(|mark| {
                 ((build_dps_sum[build_name] as f64) / *count as f64) / mark as f64 * 100.0

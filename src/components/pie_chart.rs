@@ -17,7 +17,7 @@ pub fn pie_chart(PieChartProps { data }: &PieChartProps) -> Html {
     for (index, (color, value, _label)) in data.iter().enumerate() {
         let angle = value * 360.0 / sum;
         if index > 0 {
-            bg_value.push_str(",");
+            bg_value.push(',');
         }
         bg_value.push_str(&format!(
             "{} {:.1}deg {:.1}deg",

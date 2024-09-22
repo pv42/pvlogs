@@ -103,7 +103,7 @@ impl ShortLogData {
                 sum += player.buff_uptime.get(&skill_id).unwrap_or(&0.0);
             }
         }
-        return sum / count as f64;
+        sum / count as f64
     }
     pub fn get_sub_uptimes(&self, skill_id: i32) -> Vec<(i32, f64)> {
         let mut data = HashMap::<i32, (i32, f64)>::new();
@@ -130,7 +130,7 @@ impl ShortLogData {
             sum += player.buff_uptime.get(&skill_id).unwrap();
             //}
         }
-        return sum / count as f64;
+        sum / count as f64
     }
 
     pub fn get_player(&self, account_name: &str) -> Option<&ShortLogPlayer> {
@@ -442,7 +442,7 @@ pub fn generate_short_log_data(
             roles,
         });
     }
-    let data = ShortLogData {
+    ShortLogData {
         duration: ei_data.duration().num_milliseconds(),
         is_cm: ei_data.is_cm(),
         start_time: ei_data.time_start().timestamp() * 1000,
@@ -450,8 +450,7 @@ pub fn generate_short_log_data(
         players,
         week: ei_data.time_start().iso_week().week()
             + ei_data.time_start().iso_week().year() as u32 * 100,
-    };
-    data
+    }
 }
 
 fn get_top_players_by_mechanic(
@@ -466,7 +465,7 @@ fn get_top_players_by_mechanic(
     let mut players_filtered = ei_data
         .players
         .clone()
-        .into_iter()
+        .iter()
         .filter(|player| {
             mechanic_counts.contains_key(player.name())
                 && mechanic_counts.get(player.name()).unwrap() >= &min_count
@@ -487,11 +486,11 @@ fn get_top_players_by_mechanic(
 fn get_toughness_tanks(ei_data: &EliteInsightData, count: usize) -> Vec<EIPlayer> {
     let mut toughness_players = ei_data
         .players
-        .into_iter()
+        .iter()
         .filter(|player| player.toughness_rank() > 0 && player.friendly_npc != Some(true))
         .cloned()
         .collect::<Vec<EIPlayer>>();
-    toughness_players.sort_by(|p1, p2| p2.toughness_rank().cmp(&p1.toughness_rank()));
+    toughness_players.sort_by_key(|player| std::cmp::Reverse(player.toughness_rank()));
     let last = min(count, toughness_players.len());
     toughness_players[0..last].to_vec()
 }

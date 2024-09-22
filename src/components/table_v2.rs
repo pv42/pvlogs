@@ -105,9 +105,9 @@ pub struct TableV2Props<T> {
 
 impl<T> PartialEq for TableV2Props<T> {
     fn eq(&self, other: &Self) -> bool {
-        return self.table_id == other.table_id
+        self.table_id == other.table_id
             && self.data.len() == other.data.len()
-            && self.columns.len() == other.columns.len();
+            && self.columns.len() == other.columns.len()
     }
 }
 
@@ -201,7 +201,7 @@ impl<T: 'static + Clone> Component for TableV2<T> {
                 match &col_def.bg_color {
                     Some(bg_color) => {
                         let color = bg_color(&row_data);
-                        if color == "" {
+                        if color.is_empty() {
                             html! {
                                 <td class={class}>
                                     {(col_def.content)(&row_data)}

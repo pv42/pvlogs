@@ -93,8 +93,8 @@ async fn import_logs(
             processed_logs: processed,
             imported_logs: imported,
         }));
-        if !(indexed_db.has_log_data(&log_url).await) || reprocess {
-            match import_to_idb(&indexed_db, &log_url, &build_guesser).await {
+        if !(indexed_db.has_log_data(log_url).await) || reprocess {
+            match import_to_idb(indexed_db, log_url, &build_guesser).await {
                 Ok(true) => imported += 1,
                 Ok(false) => (),
                 Err(err_msg) => link.send_message(ImportViewMessage::ImportErrorMessage(err_msg)),
@@ -123,7 +123,7 @@ impl ImportView {
             };
             link.send_message(ImportViewMessage::ImportStart);
             wasm_bindgen_futures::spawn_local(async move {
-                let file_ws = web_sys::File::from(file);
+                let file_ws = file;
                 let file_gloo = gloo_file::File::from(file_ws);
                 let string = gloo_file::futures::read_as_text(&file_gloo).await.unwrap();
                 let logs: HashMap<String, ShortLogData> = match serde_json::from_str(&string) {
@@ -159,13 +159,12 @@ impl ImportView {
                 };
                 let indexed_db = IdbHandle::open().await;
                 let total = logs.len() as u32;
-                let mut processed = 0;
                 let mut imported = 0;
                 let reprocess = false;
-                for (log_url, data) in logs {
+                for (processed, (log_url, data)) in logs.iter().enumerate() {
                     link.send_message(ImportViewMessage::ImportProgress(ImportProgressDetail {
                         total_logs: total,
-                        processed_logs: processed,
+                        processed_logs: processed as u32,
                         imported_logs: imported,
                     }));
                     if !(indexed_db.has_log_data(&log_url).await) || reprocess {
@@ -174,7 +173,6 @@ impl ImportView {
                             .expect("Failed to add log data");
                         imported += 1;
                     }
-                    processed += 1;
                 }
                 link.send_message(ImportViewMessage::ImportDone(ImportDoneDetail {
                     total_logs: total,
@@ -190,14 +188,14 @@ impl Component for ImportView {
     type Properties = ImportViewProps;
 
     fn create(_ctx: &Context<Self>) -> Self {
-        return ImportView {
+        ImportView {
             total_logs: 0,
             processed_logs: 0,
             imported_logs: 0,
             state: Initial,
             //dps_report_user_token: "".to_string()
             import_error_text: String::default(),
-        };
+        }
     }
 
     fn update(&mut self, _ctx: &Context<Self>, msg: Self::Message) -> bool {
@@ -260,7 +258,7 @@ impl Component for ImportView {
             };
             link.send_message(ImportViewMessage::ImportStart);
             wasm_bindgen_futures::spawn_local(async move {
-                let file_ws = web_sys::File::from(file);
+                let file_ws = file;
                 let file_gloo = gloo_file::File::from(file_ws);
                 let string = gloo_file::futures::read_as_text(&file_gloo)
                     .await
@@ -316,14 +314,12 @@ impl Component for ImportView {
                         link.send_message(ImportViewMessage::ImportErrorMessage(format!(
                             "Failed to get uploads from dps.report: {err}"
                         )));
-                        link.send_message(ImportViewMessage::ImportDone(
-                            ImportDoneDetail {
-                                total_logs: 0,
-                                imported_logs: 0,
-                            },
-                        ));
+                        link.send_message(ImportViewMessage::ImportDone(ImportDoneDetail {
+                            total_logs: 0,
+                            imported_logs: 0,
+                        }));
                         warn!(err);
-                        return
+                        return;
                     }
                 };
                 let encounter_sids: HashSet<String> =
@@ -391,10 +387,8 @@ impl Component for ImportView {
                         .into_iter()
                         .map(|gw2e| gw2e.name_id)
                         .collect();
-                urls = urls
-                    .into_iter()
-                    .filter(|url| encounter_sids.contains(url.split("_").last().unwrap()))
-                    .collect();
+                urls.retain(|url| encounter_sids.contains(url.split("_").last().unwrap()));
+
                 let indexed_db = IdbHandle::open().await;
                 import_logs(&indexed_db, &urls, link, false).await;
             })
@@ -419,7 +413,7 @@ impl Component for ImportView {
             .split("\n")
             .map(|part| html! {<div> {part} </div>})
             .collect();
-        return html! {
+        html! {
         <div class="overflow-auto">
         <div class="container">
         <div class="row g-3 mt-3">
@@ -564,7 +558,7 @@ impl Component for ImportView {
         </div>
         </div>
         </div>
-        };
+        }
     }
 }
 
@@ -583,13 +577,13 @@ async fn import_to_idb(
                     .add_log_data(log_url, &sld)
                     .map_err(|err| err.to_string())?;
                 Ok(true)
-            } else { 
+            } else {
                 Ok(false)
             }
         }
         Err(err) => {
             error!("Could not add ", log_url, err.to_string());
-            Err(format!("Could not add {}: {}", log_url, err.to_string()))
+            Err(format!("Could not add {}: {}", log_url, err))
         }
     }
 }
@@ -604,10 +598,10 @@ impl Display for GetEIError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             GlooNetError(err) => {
-                write!(f, "{}", err.to_string())
+                write!(f, "{err}")
             }
             SerdeError(err) => {
-                write!(f, "{}", err.to_string())
+                write!(f, "{err}")
             }
             DPSReportError(err) => {
                 write!(f, "{}", err.error)
@@ -628,10 +622,10 @@ async fn get_ei_data(dps_report_url: &str) -> Result<EliteInsightData, GetEIErro
     }
     log!("downloading", &url);
     let req = Request::get(&url).send().await;
-    return match req {
+    match req {
         Ok(resp) => {
             let data = resp.text().await.unwrap();
-            let parsed = serde_json::from_str::<EliteInsightOrDPSReportError>(&*data);
+            let parsed = serde_json::from_str::<EliteInsightOrDPSReportError>(&data);
             match parsed {
                 Ok(response) => match response {
                     EliteInsightOrDPSReportError::Data(ei_data) => Ok(ei_data),
@@ -639,14 +633,19 @@ async fn get_ei_data(dps_report_url: &str) -> Result<EliteInsightData, GetEIErro
                         Err(GetEIError::DPSReportError(err))
                     }
                 },
-                Err(err) => Err(SerdeError(err)),
+                Err(err) => Err(SerdeError(
+                    match serde_json::from_str::<EliteInsightData>(&data) {
+                        Err(error) => error,
+                        Ok(_) => err,
+                    },
+                )),
             }
         }
         Err(err) => {
             error!("Could not get data", err.to_string());
             Err(GlooNetError(err))
         }
-    };
+    }
 }
 
 async fn get_dps_report_uploads(user_token: String) -> Result<Vec<String>, String> {
@@ -663,7 +662,7 @@ async fn get_dps_report_uploads(user_token: String) -> Result<Vec<String>, Strin
         match req {
             Ok(resp) => {
                 let data = resp.text().await.unwrap();
-                let parsed = serde_json::from_str::<DPSReportUploads>(&*data);
+                let parsed = serde_json::from_str::<DPSReportUploads>(&data);
                 match parsed {
                     Ok(data) => {
                         pages = data.pages;
@@ -673,10 +672,10 @@ async fn get_dps_report_uploads(user_token: String) -> Result<Vec<String>, Strin
                             }
                         }
                     }
-                    Err(err) => return Err(err.to_string())
+                    Err(err) => return Err(err.to_string()),
                 }
             }
-            Err(err) => return Err(err.to_string())
+            Err(err) => return Err(err.to_string()),
         }
         page += 1;
     }

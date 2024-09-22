@@ -45,11 +45,11 @@ impl Component for BuildView {
     type Properties = BuildViewProps;
 
     fn create(_ctx: &Context<Self>) -> Self {
-        return BuildView {
+        BuildView {
             loaded_logs: None,
             selected_boss: None,
             build: None,
-        };
+        }
     }
 
     fn update(&mut self, _ctx: &Context<Self>, msg: Self::Message) -> bool {
@@ -85,11 +85,7 @@ impl Component for BuildView {
             let weapons = build
                 .weapons
                 .iter()
-                .filter(|weapon| match weapon {
-                    EIWeaponType::TwoHand => false,
-                    EIWeaponType::Unknown => false,
-                    _ => true,
-                })
+                .filter(|weapon| !matches!(weapon, EIWeaponType::TwoHand | EIWeaponType::Unknown))
                 .map(|weapon| {
                     html! { <> {weapon} {" "} </> }
                 });
@@ -127,10 +123,10 @@ impl Component for BuildView {
                                     return true;
                                 }
                             }
-                            return false;
+                            false
                         })
                         .collect();
-                    BuildViewMessage::LogsLoadedMsg { 0: logs }
+                    BuildViewMessage::LogsLoadedMsg(logs)
                 });
             }
 

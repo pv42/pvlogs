@@ -53,7 +53,11 @@ impl<'db> IdbHandle {
             .await
             .expect("Failed to open db");
         let old_version = db.version();
-        if old_version <= 13.0 && db.object_store_names().any(|store_name| store_name == LOGS_STORE_NAME){
+        if old_version <= 13.0
+            && db
+                .object_store_names()
+                .any(|store_name| store_name == LOGS_STORE_NAME)
+        {
             log!("Migrating log storage");
             Self::migrate_log_data::<OldShortLogData, ShortLogData>(&db)
                 .await
@@ -71,11 +75,10 @@ impl<'db> IdbHandle {
                     "to",
                     event.new_version()
                 );
-                if event
+                if !event
                     .db()
                     .object_store_names()
-                    .find(|n| n == BUILDS_STORE_NAME)
-                    .is_none()
+                    .any(|n| n == BUILDS_STORE_NAME)
                 {
                     // add builds table
 
@@ -139,7 +142,7 @@ impl<'db> IdbHandle {
         if handle.idbdb.version() != old_version {
             log!("Upgraded database, version is now", handle.idbdb.version());
         }
-        return handle;
+        handle
     }
 
     async fn migrate_log_data<O, N>(db: &IdbDatabase) -> Result<(), DomException>
@@ -193,10 +196,7 @@ impl<'db> IdbHandle {
             .unwrap()
             .await;
         match result {
-            Ok(option) => match option {
-                None => false,
-                Some(_) => true,
-            },
+            Ok(option) => option.is_some(),
             Err(_) => false,
         }
     }
@@ -212,15 +212,12 @@ impl<'db> IdbHandle {
         let store: indexed_db_futures::prelude::IdbObjectStore<'_> = transaction
             .object_store(BUILDS_STORE_NAME)
             .expect("Failed to open build store");
-        return match store
+        store
             .get_owned(build_hash as f64)
             .expect("Failed to find key")
             .await
             .unwrap()
-        {
-            None => None,
-            Some(value) => Some(JsValueSerdeExt::into_serde(&value).unwrap()),
-        };
+            .map(|value| JsValueSerdeExt::into_serde(&value).unwrap())
     }
 
     pub async fn get_log_data<T>(&self, url: &str) -> Option<T>
@@ -233,15 +230,17 @@ impl<'db> IdbHandle {
             .unwrap();
         let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
         let key: &str = url.split("dps.report/").last().unwrap();
-        return match store.get_owned(key).unwrap().await.unwrap() {
-            None => None,
-            Some(value) => Some(JsValueSerdeExt::into_serde(&value).unwrap()),
-        };
+        store
+            .get_owned(key)
+            .unwrap()
+            .await
+            .unwrap()
+            .map(|value| JsValueSerdeExt::into_serde(&value).unwrap())
     }
 
     pub async fn get_logs_for_boss<T, U>(
         &self,
-        boss_id: &String,
+        boss_id: &str,
         transformer: fn(String, T) -> U,
     ) -> Option<Vec<U>>
     where
@@ -252,7 +251,7 @@ impl<'db> IdbHandle {
             .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
             .unwrap();
         let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
-        let range = JsValue::from_str(&boss_id.as_str());
+        let range = JsValue::from_str(boss_id);
         let index = store.index("boss_id").unwrap();
         let cursor = index.open_cursor_with_range(&range).unwrap();
         let db_result = cursor.await;
@@ -267,7 +266,7 @@ impl<'db> IdbHandle {
                         break;
                     }
                 }
-                return Some(result);
+                Some(result)
             }
             Ok(None) => {
                 log!("No value");
@@ -373,7 +372,7 @@ impl<'db> IdbHandle {
                         }
                     }
                     log!("[DB FL RE]");
-                    return Some(result);
+                    Some(result)
                 }
                 None => {
                     log!("[DB FL] No value");
@@ -422,7 +421,7 @@ impl<'db> IdbHandle {
                         }
                     }
                     log!("[DB FLWK RE]");
-                    return Some(result);
+                    Some(result)
                 }
                 None => {
                     // no logs in that week

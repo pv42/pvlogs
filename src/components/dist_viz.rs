@@ -16,7 +16,7 @@ pub fn dist_viz(
 
     let mut data_sorted = data.clone();
     data_sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal));
-    let min_val = data_sorted.get(0).unwrap();
+    let min_val = data_sorted.first().unwrap();
     let max_val = data_sorted.last().unwrap();
     let len = data.len();
     let p021_val = data_sorted

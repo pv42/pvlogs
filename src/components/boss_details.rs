@@ -758,7 +758,7 @@ impl Component for BossDetails {
             Some(LMEncounter::VG) => "Tank has a purple outline.",
             Some(LMEncounter::Gorseval) => "Tank has a purple outline.",
             Some(LMEncounter::KC) => "Tank has a purple outline.",
-            Some(LMEncounter::Deimos) => "Tank has a purple outline.",
+            Some(LMEncounter::Deimos) => "Tank has a purple outline. Due to the teleports boon uptimes may be inaccurate.",
             Some(LMEncounter::Xera) => "Only main fight phases are taken into account. Tank has a purple outline.",
             Some(LMEncounter::SH) => "Tanks have a purple outline.",
             Some(LMEncounter::Dhuum) => "Only the main fight and the ritual phase are taken into account. Tank has a purple outline.",
@@ -894,7 +894,7 @@ struct HealerCountInfoProps {
     data: HashMap<i8, Vec<i64>>,
 }
 
-fn avg_and_std(data: &Vec<i64>) -> (f64, f64) {
+fn avg_and_std(data: &[i64]) -> (f64, f64) {
     let len_f64 = data.len() as f64;
     let avg = data.iter().fold(0, |sum, item| sum + item) as f64 / len_f64;
     let variance = data.iter().fold(0.0, |sq_sum, item| {

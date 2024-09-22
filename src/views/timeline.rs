@@ -71,7 +71,7 @@ impl Component for Timeline {
         }
     }
     fn view(&self, ctx: &Context<Self>) -> Html {
-        if self.is_loading && self.logs.len() == 0 {
+        if self.is_loading && self.logs.is_empty() {
             html! {
                 <div class="d-flex align-items-center justify-content-center mt-3">
                     <strong>{"Loading ..."}</strong>
@@ -227,10 +227,7 @@ impl Component for Timeline {
             let load_older_logs = {
                 Callback::from(move |_: _| {
                     link.send_message(TimelineMessage::Loading);
-                    link.send_future(async move {
-                        let logs = Self::load_logs(current_last_loaded_week).await;
-                        logs
-                    })
+                    link.send_future(async move { Self::load_logs(current_last_loaded_week).await })
                 })
             };
             html! {
@@ -284,15 +281,12 @@ impl Timeline {
                     },
                 )
                 .await;
-            match logs_week {
-                Some(logs_week) => {
-                    for log in logs_week {
-                        logs.entry(log.data.date())
-                            .and_modify(|v: &mut Vec<ShortLogInfo>| v.push(log.clone()))
-                            .or_insert(vec![log]);
-                    }
+            if let Some(logs_week) = logs_week {
+                for log in logs_week {
+                    logs.entry(log.data.date())
+                        .and_modify(|v: &mut Vec<ShortLogInfo>| v.push(log.clone()))
+                        .or_insert(vec![log]);
                 }
-                _ => (),
             }
             let mon = NaiveDate::from_isoywd_opt(week.year(), week.week(), chrono::Weekday::Mon)
                 .expect("Invalid week date");

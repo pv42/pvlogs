@@ -230,7 +230,8 @@ impl BuildGuesser {
                 Condi,
                 vec![],
                 Some(
-                    "https://snowcrows.com/builds/raids/mesmer/condition-boon-chronomancer".to_string(),
+                    "https://snowcrows.com/builds/raids/mesmer/condition-boon-chronomancer"
+                        .to_string(),
                 ),
                 Some(33455),
             ),
