@@ -1,8 +1,4 @@
-use std::{
-    cmp::min,
-    collections::{HashMap, HashSet},
-    vec,
-};
+use std::{cmp::min, collections::HashMap, vec};
 
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use elite_insight_json::{
@@ -17,7 +13,23 @@ use elite_insight_json::{
 use gloo_console::log;
 use serde::{Deserialize, Serialize};
 
-use crate::builds::BuildGuesser;
+use crate::{
+    builds::BuildGuesser,
+    views::import_view::{get_ei_data, GetEIError},
+};
+
+#[derive(Clone, PartialEq, Deserialize, Serialize)]
+pub struct OldShortLogPlayerV13 {
+    pub target_cc: f64,
+    pub target_dps: i32,
+    pub build_hash: u64,
+    pub buff_uptime: HashMap<i32, f64>,
+    pub group_buff_generation: HashMap<i32, f64>,
+    pub off_group_buff_generation: HashMap<i32, f64>,
+    pub sub_group: i32,
+    pub name: String,
+    pub roles: Option<Vec<String>>,
+}
 
 #[derive(Clone, PartialEq, Deserialize, Serialize)]
 pub struct ShortLogPlayer {
@@ -30,6 +42,7 @@ pub struct ShortLogPlayer {
     pub sub_group: i32,
     pub name: String,
     pub roles: Option<Vec<String>>,
+    pub active_time: u64,
 }
 
 impl ShortLogPlayer {
@@ -52,21 +65,21 @@ impl ShortLogPlayer {
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
-pub struct OldShortLogData {
+pub struct OldShortLogDataV13 {
     pub duration: i64,
     pub is_cm: bool,
     pub start_time: i64,
     pub boss_id: String,
-    pub players: Vec<ShortLogPlayer>,
+    pub players: Vec<OldShortLogPlayerV13>,
 }
 
-impl From<OldShortLogData> for ShortLogData {
-    fn from(value: OldShortLogData) -> Self {
+impl From<OldShortLogDataV13> for OldShortLogDataV16 {
+    fn from(value: OldShortLogDataV13) -> Self {
         let date = DateTime::from_timestamp_millis(value.start_time)
             .expect("Failed to convert timestamp")
             .date_naive();
         let iso_week = date.iso_week();
-        ShortLogData {
+        OldShortLogDataV16 {
             duration: value.duration,
             is_cm: value.is_cm,
             start_time: value.start_time,
@@ -74,6 +87,33 @@ impl From<OldShortLogData> for ShortLogData {
             boss_id: value.boss_id,
             players: value.players,
         }
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+pub struct OldShortLogDataV16 {
+    pub duration: i64,
+    pub is_cm: bool,
+    pub start_time: i64,
+    pub week: u32,
+    pub boss_id: String,
+    pub players: Vec<OldShortLogPlayerV13>,
+}
+
+impl ShortLogData {
+    pub async fn from_v16(value: OldShortLogDataV16, url: &str) -> Result<Self, GetEIError> {
+        let ei_data = get_ei_data(url).await?;
+        // TODO wrong build guesser :(
+        let build_guesser = BuildGuesser::new();
+        let players = generate_short_players(&ei_data, &build_guesser);
+        Ok(ShortLogData {
+            duration: value.duration,
+            is_cm: value.is_cm,
+            start_time: value.start_time,
+            week: value.week,
+            boss_id: value.boss_id,
+            players,
+        })
     }
 }
 
@@ -96,14 +136,15 @@ impl ShortLogData {
 
     pub fn get_group_uptime(&self, skill_id: i32, sub_group: i32) -> f64 {
         let mut sum = 0.0;
-        let mut count = 0;
+        let mut total_active_time = 0;
         for player in &self.players {
             if player.sub_group == sub_group {
-                count += 1;
-                sum += player.buff_uptime.get(&skill_id).unwrap_or(&0.0);
+                total_active_time += player.active_time;
+                sum +=
+                    player.buff_uptime.get(&skill_id).unwrap_or(&0.0) * player.active_time as f64;
             }
         }
-        sum / count as f64
+        sum / total_active_time as f64
     }
     pub fn get_sub_uptimes(&self, skill_id: i32) -> Vec<(i32, f64)> {
         let mut data = HashMap::<i32, (i32, f64)>::new();
@@ -120,7 +161,6 @@ impl ShortLogData {
             .map(|(sub, (count, sum))| (sub, sum / count as f64))
             .collect::<Vec<_>>()
     }
-
     pub fn get_squad_uptime(&self, skill_id: i32) -> f64 {
         let mut sum = 0.0;
         let mut count = 0;
@@ -132,7 +172,6 @@ impl ShortLogData {
         }
         sum / count as f64
     }
-
     pub fn get_player(&self, account_name: &str) -> Option<&ShortLogPlayer> {
         let player_names = match account_name {
             "PVzweiundvierzig.7381" => vec![
@@ -148,6 +187,7 @@ impl ShortLogData {
                 "The Silvarii",
                 "Lihra Caslin",
                 "Ninlil Caslin",
+                "Amara Caslin",
             ],
             "Kerchu.1906" => vec![
                 "Tsunamika",
@@ -177,6 +217,7 @@ impl ShortLogData {
                 "Historia Evaniscus",
                 "Artillery Barage",
                 "Maria Evaniscus",
+                "Estariel Evaniscus",
                 // MoreEwayne.1732
                 "Rarely Distorts",
                 "Loot At That Aegis",
@@ -251,6 +292,8 @@ impl ShortLogData {
                 "Asure Holo Dancer",
                 // from flare.3584
                 "Shlendelzáre",
+                // from flare.6384
+                "What Is Alac Anyway",
             ],
             _ => todo!("unknown acc: {}", account_name),
         };
@@ -347,7 +390,23 @@ pub fn generate_short_log_data(
     boss_id: &str,
     build_guesser: &BuildGuesser,
 ) -> ShortLogData {
+    ShortLogData {
+        duration: ei_data.duration().num_milliseconds(),
+        is_cm: ei_data.is_cm(),
+        start_time: ei_data.time_start().timestamp() * 1000,
+        boss_id: boss_id.to_string(),
+        players: generate_short_players(ei_data, build_guesser),
+        week: ei_data.time_start().iso_week().week()
+            + ei_data.time_start().iso_week().year() as u32 * 100,
+    }
+}
+
+fn generate_short_players(
+    ei_data: &EliteInsightData,
+    build_guesser: &BuildGuesser,
+) -> Vec<ShortLogPlayer> {
     let mut players = vec![];
+    let mut processed_accounts = HashMap::new();
     let mut tank_players = vec![];
     let mut special_players = vec![];
     match ei_data.fight_name() {
@@ -380,79 +439,100 @@ pub fn generate_short_log_data(
         }
         _ => {}
     }
-    let mut processed_accounts = HashSet::new();
     for player in ei_data.players.iter() {
-        if processed_accounts.contains(&player.account()) {
+        if player
+            .active_time(PhaseIndex::full_fight())
+            .map(|v| v.is_zero())
+            .unwrap_or(false)
+        {
+            log!(
+                "Skipping player with active time 0",
+                &player.account().to_owned()
+            );
+            continue;
+        }
+        if processed_accounts.contains_key(&player.account()) {
             log!(
                 "Found multiple players for account",
                 &player.account().to_owned()
             );
             continue;
         }
-        processed_accounts.insert(player.account());
-        let quickness_uptime =
-            get_uptime_dps_phases(ei_data, player, GW2SkillID::QuicknessBuff as i64);
-        let alac_uptime = get_uptime_dps_phases(ei_data, player, GW2SkillID::AlacrityBuff as i64);
-        let quickness_group =
-            player.get_group_buff_generation_total(GW2SkillID::QuicknessBuff as i64);
-        let quickness_off_group =
-            player.get_off_group_buff_generation_total(GW2SkillID::QuicknessBuff as i64);
-        let alac_group = player.get_group_buff_generation_total(GW2SkillID::AlacrityBuff as i64);
-        let alac_off_group =
-            player.get_off_group_buff_generation_total(GW2SkillID::AlacrityBuff as i64);
-        let prot_uptime = player.get_buff_uptime_total(GW2SkillID::ProtectionBuff as i64);
-        let might_uptime = get_uptime_dps_phases(ei_data, player, GW2SkillID::MightBuff as i64);
-        let scholar_uptime = match player.get_damage_mod_uptime(DamageModID::Scholar as i32) {
-            None => 0.0,
-            Some(uptime) => 100.0 * uptime.get_uptime_hits(),
-        };
-        let mut uptimes = HashMap::new();
-        uptimes.insert(GW2SkillID::QuicknessBuff as i32, quickness_uptime);
-        uptimes.insert(GW2SkillID::AlacrityBuff as i32, alac_uptime);
-        uptimes.insert(GW2SkillID::ProtectionBuff as i32, prot_uptime);
-        uptimes.insert(GW2SkillID::MightBuff as i32, might_uptime);
-        uptimes.insert(DamageModID::Scholar as i32, scholar_uptime);
-        let mut group_gen = HashMap::new();
-        group_gen.insert(GW2SkillID::QuicknessBuff as i32, quickness_group);
-        group_gen.insert(GW2SkillID::AlacrityBuff as i32, alac_group);
-        let mut off_group_gen = HashMap::new();
-        off_group_gen.insert(GW2SkillID::QuicknessBuff as i32, quickness_off_group);
-        off_group_gen.insert(GW2SkillID::AlacrityBuff as i32, alac_off_group);
-        let mut roles = None;
-        for tank_player in &tank_players {
-            if player.name() == tank_player.name() {
-                roles = Some(vec!["tank".to_string()])
-            }
-        }
-        for special in &special_players {
-            if player.name() == special.name() {
-                roles = Some(vec!["special".to_string()])
-            }
-        }
-        players.push(ShortLogPlayer {
-            target_cc: player.get_all_targets_cc(),
-            target_dps: player.get_all_targets_dps(),
-            //build: builds::get_player_build(player),
-            build_hash: build_guesser.guess_build(player).hash,
-            buff_uptime: uptimes,
-            group_buff_generation: group_gen,
-            off_group_buff_generation: off_group_gen,
-            sub_group: player.sub_group(),
-            name: player.name().to_owned(),
-            roles,
-        });
+        processed_accounts.insert(player.account(), players.len());
+        players.push(generate_short_player_data(
+            ei_data,
+            player,
+            &tank_players,
+            &special_players,
+            build_guesser,
+        ));
     }
-    ShortLogData {
-        duration: ei_data.duration().num_milliseconds(),
-        is_cm: ei_data.is_cm(),
-        start_time: ei_data.time_start().timestamp() * 1000,
-        boss_id: boss_id.to_string(),
-        players,
-        week: ei_data.time_start().iso_week().week()
-            + ei_data.time_start().iso_week().year() as u32 * 100,
+    players
+}
+
+fn generate_short_player_data(
+    ei_data: &EliteInsightData,
+    player: &EIPlayer,
+    tank_players: &[EIPlayer],
+    special_players: &[EIPlayer],
+    build_guesser: &BuildGuesser,
+) -> ShortLogPlayer {
+    let quickness_uptime = get_uptime_dps_phases(ei_data, player, GW2SkillID::QuicknessBuff as i64);
+    let alac_uptime = get_uptime_dps_phases(ei_data, player, GW2SkillID::AlacrityBuff as i64);
+    let quickness_group = player.get_group_buff_generation_total(GW2SkillID::QuicknessBuff as i64);
+    let quickness_off_group =
+        player.get_off_group_buff_generation_total(GW2SkillID::QuicknessBuff as i64);
+    let alac_group = player.get_group_buff_generation_total(GW2SkillID::AlacrityBuff as i64);
+    let alac_off_group =
+        player.get_off_group_buff_generation_total(GW2SkillID::AlacrityBuff as i64);
+    let prot_uptime = player.get_buff_uptime_total(GW2SkillID::ProtectionBuff as i64);
+    let might_uptime = get_uptime_dps_phases(ei_data, player, GW2SkillID::MightBuff as i64);
+    let scholar_uptime = match player.get_damage_mod_uptime(DamageModID::Scholar as i32) {
+        None => 0.0,
+        Some(uptime) => 100.0 * uptime.get_uptime_hits(),
+    };
+    let mut uptimes = HashMap::new();
+    uptimes.insert(GW2SkillID::QuicknessBuff as i32, quickness_uptime);
+    uptimes.insert(GW2SkillID::AlacrityBuff as i32, alac_uptime);
+    uptimes.insert(GW2SkillID::ProtectionBuff as i32, prot_uptime);
+    uptimes.insert(GW2SkillID::MightBuff as i32, might_uptime);
+    uptimes.insert(DamageModID::Scholar as i32, scholar_uptime);
+    let mut group_gen = HashMap::new();
+    group_gen.insert(GW2SkillID::QuicknessBuff as i32, quickness_group);
+    group_gen.insert(GW2SkillID::AlacrityBuff as i32, alac_group);
+    let mut off_group_gen = HashMap::new();
+    off_group_gen.insert(GW2SkillID::QuicknessBuff as i32, quickness_off_group);
+    off_group_gen.insert(GW2SkillID::AlacrityBuff as i32, alac_off_group);
+    let mut roles = None;
+    for tank_player in tank_players {
+        if player.name() == tank_player.name() {
+            roles = Some(vec!["tank".to_string()])
+        }
+    }
+    for special in special_players {
+        if player.name() == special.name() {
+            roles = Some(vec!["special".to_string()])
+        }
+    }
+    ShortLogPlayer {
+        target_cc: player.get_all_targets_cc(),
+        target_dps: player.get_all_targets_dps(),
+        //build: builds::get_player_build(player),
+        build_hash: build_guesser.guess_build(player).hash,
+        buff_uptime: uptimes,
+        group_buff_generation: group_gen,
+        off_group_buff_generation: off_group_gen,
+        sub_group: player.sub_group(),
+        name: player.name().to_owned(),
+        roles,
+        active_time: player
+            .active_time(PhaseIndex::full_fight())
+            .unwrap_or_else(|| Duration::milliseconds(1))
+            .num_milliseconds() as u64,
     }
 }
 
+// TODO this clones the player
 fn get_top_players_by_mechanic(
     ei_data: &EliteInsightData,
     mechanic_name: &str,

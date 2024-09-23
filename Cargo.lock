@@ -223,7 +223,7 @@ checksum = "60b1af1c220855b6ceac025d3f6ecdd2b7c4894bfe9cd9bda4fbb4bc7c0d4cf0"
 [[package]]
 name = "elite_insight_json"
 version = "0.0.1"
-source = "git+https://gitlab.com/pv42/elite_insight_json_rs.git#ca6826dd3e9388c4ac996cc9f71562cc14ee8c2f"
+source = "git+https://gitlab.com/pv42/elite_insight_json_rs.git#2f9ff5fc7efdde7fc99bb236220b4a7607812752"
 dependencies = [
  "chrono",
  "flate2",

@@ -1,6 +1,6 @@
+use anyhow::anyhow;
 use chrono::IsoWeek;
-use gloo_console::log;
-use gloo_utils;
+use gloo_console::{error, log, warn};
 use indexed_db_futures::idb_object_store::{IdbObjectStore, IdbObjectStoreParameters};
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
@@ -18,7 +18,7 @@ use web_sys::IdbTransactionMode::{Readonly, Readwrite};
 use web_sys::{DomException, IdbIndexParameters};
 
 use crate::builds::BuildGuesser;
-use crate::short_log_data::{OldShortLogData, ShortLogData};
+use crate::short_log_data::{OldShortLogDataV13, OldShortLogDataV16, ShortLogData};
 
 const LOGS_STORE_NAME: &str = "logs";
 const BUILDS_STORE_NAME: &str = "builds";
@@ -26,7 +26,8 @@ const DB_NAME: &str = "LogsData";
 // v14: add week index to log entries
 // v15: same as 14
 // v16: same as 14
-const DB_VERSION: u32 = 16;
+// v17: add active time to player
+const DB_VERSION: u32 = 17;
 
 pub struct IdbHandle {
     idbdb: IdbDatabase,
@@ -59,7 +60,17 @@ impl<'db> IdbHandle {
                 .any(|store_name| store_name == LOGS_STORE_NAME)
         {
             log!("Migrating log storage");
-            Self::migrate_log_data::<OldShortLogData, ShortLogData>(&db)
+            Self::migrate_log_data::<OldShortLogDataV13, OldShortLogDataV16>(&db)
+                .await
+                .expect("Failed to migrate database log data");
+        }
+        if old_version <= 16.0
+            && db
+                .object_store_names()
+                .any(|store_name| store_name == LOGS_STORE_NAME)
+        {
+            log!("Migrating log storage");
+            Self::migrate_log_data_v17(&db)
                 .await
                 .expect("Failed to migrate database log data");
         }
@@ -107,10 +118,10 @@ impl<'db> IdbHandle {
                         log!("Adding week index to log storage");
                         let t = event.transaction();
                         let s = t.object_store(LOGS_STORE_NAME).unwrap();
-                        let mut params = IdbIndexParameters::new();
-                        params.unique(false);
-                        params.multi_entry(false);
-                        params.locale(None);
+                        let params = IdbIndexParameters::new();
+                        params.set_unique(false);
+                        params.set_multi_entry(false);
+                        params.set_locale(None);
                         s.create_index_with_params("week", &IdbKeyPath::str("week"), &params)
                             .unwrap();
                     }
@@ -122,10 +133,10 @@ impl<'db> IdbHandle {
                     .is_none()
                 {
                     let store = event.db().create_object_store(LOGS_STORE_NAME).unwrap();
-                    let mut params = IdbIndexParameters::new();
-                    params.unique(false);
-                    params.multi_entry(false);
-                    params.locale(None);
+                    let params = IdbIndexParameters::new();
+                    params.set_unique(false);
+                    params.set_multi_entry(false);
+                    params.set_locale(None);
                     store
                         .create_index_with_params("boss_id", &IdbKeyPath::str("boss_id"), &params)
                         .unwrap();
@@ -155,6 +166,27 @@ impl<'db> IdbHandle {
             let new: N = old.into();
             Self::add_log_data_from_handle(db, &url, &new).unwrap();
             log!("Migrated", url.clone());
+        }
+        Ok(())
+    }
+
+    async fn migrate_log_data_v17(db: &IdbDatabase) -> Result<(), anyhow::Error> {
+        let data: HashMap<String, OldShortLogDataV16> = Self::get_all_logs_data_from_handle(db)
+            .await
+            .map_err(|err| anyhow!(err.as_string().unwrap()))?;
+        for (url, old) in data {
+            log!("migrating", url.clone());
+            let url = format!("https://dps.report/{url}");
+            let new = ShortLogData::from_v16(old, &url).await;
+            match new {
+                Ok(new) => {
+                    Self::add_log_data_from_handle(db, &url, &new).unwrap();
+                    log!("Migrated", url.clone());
+                }
+                Err(err) => {
+                    warn!("failed to migrate", url, err.to_string());
+                }
+            }
         }
         Ok(())
     }
@@ -248,7 +280,7 @@ impl<'db> IdbHandle {
     {
         let transaction = self
             .idbdb
-            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readwrite)
             .unwrap();
         let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
         let range = JsValue::from_str(boss_id);
@@ -260,8 +292,20 @@ impl<'db> IdbHandle {
                 let mut result = Vec::<U>::new();
                 loop {
                     let url = cursor_result.primary_key().unwrap();
-                    let value = JsValueSerdeExt::into_serde(&cursor_result.value()).unwrap();
-                    result.push(transformer(url.as_string().unwrap(), value));
+                    match JsValueSerdeExt::into_serde(&cursor_result.value()) {
+                        Ok(value) => {
+                            result.push(transformer(url.as_string().unwrap(), value));
+                        }
+                        Err(err) => {
+                            error!(
+                                "Failed to load log, deleting from db",
+                                &url,
+                                err.to_string()
+                            );
+                            store.delete(&url).unwrap();
+                        }
+                    };
+
                     if !cursor_result.continue_cursor().unwrap().await.unwrap() {
                         break;
                     }
@@ -269,12 +313,11 @@ impl<'db> IdbHandle {
                 Some(result)
             }
             Ok(None) => {
-                log!("No value");
-                log!(range);
+                log!("No value", range);
                 None
             }
-            Err(value) => {
-                log!(value);
+            Err(err) => {
+                log!(err);
                 None
             }
         }

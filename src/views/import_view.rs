@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::error::Error;
 use std::fmt::{Display, Formatter};
 
 use gloo_console::{error, log, warn};
@@ -14,7 +15,7 @@ use yew_bootstrap::component::Button;
 use crate::builds::BuildGuesser;
 use crate::components::check_box::CheckBox;
 use crate::indexed_db_binding::IdbHandle;
-use crate::short_log_data::{generate_short_log_data, OldShortLogData, ShortLogData};
+use crate::short_log_data::{generate_short_log_data, ShortLogData};
 use crate::views::import_view::GetEIError::{DPSReportError, GlooNetError, SerdeError};
 use crate::views::import_view::ImportState::Initial;
 use elite_insight_json::dps_report_api::DPSReportUploads;
@@ -129,32 +130,15 @@ impl ImportView {
                 let logs: HashMap<String, ShortLogData> = match serde_json::from_str(&string) {
                     Ok(value) => value,
                     Err(err) => {
-                        log!(
-                            "Failed to import, trying import as old format: ",
-                            err.to_string()
-                        );
-                        let logs_old =
-                            serde_json::from_str::<HashMap<String, OldShortLogData>>(&string);
-                        match logs_old {
-                            //:
-                            Ok(logs_old) => logs_old
-                                .into_iter()
-                                .map(|(url, value)| (url, value.into()))
-                                .collect(),
-                            Err(err) => {
-                                link.send_message(ImportViewMessage::ImportErrorMessage(format!(
-                                    "Database file is invalid: {err}"
-                                )));
-                                link.send_message(ImportViewMessage::ImportDone(
-                                    ImportDoneDetail {
-                                        total_logs: 0,
-                                        imported_logs: 0,
-                                    },
-                                ));
-                                warn!(err.to_string());
-                                return;
-                            }
-                        }
+                        link.send_message(ImportViewMessage::ImportErrorMessage(format!(
+                            "Database file is invalid or outdated: {err}"
+                        )));
+                        link.send_message(ImportViewMessage::ImportDone(ImportDoneDetail {
+                            total_logs: 0,
+                            imported_logs: 0,
+                        }));
+                        warn!(err.to_string());
+                        return;
                     }
                 };
                 let indexed_db = IdbHandle::open().await;
@@ -588,6 +572,13 @@ async fn import_to_idb(
     }
 }
 
+impl Error for GetEIError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        None
+    }
+}
+
+#[derive(Debug)]
 pub enum GetEIError {
     GlooNetError(gloo_net::Error),
     SerdeError(serde_json::Error),
@@ -610,7 +601,7 @@ impl Display for GetEIError {
     }
 }
 
-async fn get_ei_data(dps_report_url: &str) -> Result<EliteInsightData, GetEIError> {
+pub async fn get_ei_data(dps_report_url: &str) -> Result<EliteInsightData, GetEIError> {
     let mut url;
     if cfg!(debug_assertions) {
         // use local server for debugging

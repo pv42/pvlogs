@@ -60,7 +60,7 @@ impl<T> TableHeaderEntry<T> {
     ) -> TableHeaderEntry<T> {
         TableHeaderEntry {
             name,
-            content: content,
+            content,
             cmp_fn,
             width: None,
             min_width: None,
@@ -78,7 +78,7 @@ impl<T> TableHeaderEntry<T> {
     ) -> TableHeaderEntry<T> {
         TableHeaderEntry {
             name,
-            content: content,
+            content,
             cmp_fn,
             width: Some(width),
             min_width: Some(width),
