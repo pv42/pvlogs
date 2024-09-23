@@ -54,25 +54,13 @@ impl<'db> IdbHandle {
             .await
             .expect("Failed to open db");
         let old_version = db.version();
-        if old_version <= 13.0
-            && db
-                .object_store_names()
-                .any(|store_name| store_name == LOGS_STORE_NAME)
-        {
-            log!("Migrating log storage");
-            Self::migrate_log_data::<OldShortLogDataV13, OldShortLogDataV16>(&db)
-                .await
-                .expect("Failed to migrate database log data");
-        }
         if old_version <= 16.0
             && db
                 .object_store_names()
                 .any(|store_name| store_name == LOGS_STORE_NAME)
         {
-            log!("Migrating log storage");
-            Self::migrate_log_data_v17(&db)
-                .await
-                .expect("Failed to migrate database log data");
+            log!("Migrating log storage, new data required deleting old data");
+            
         }
         drop(db);
         let mut db_req: OpenDbRequest =
@@ -170,23 +158,14 @@ impl<'db> IdbHandle {
         Ok(())
     }
 
-    async fn migrate_log_data_v17(db: &IdbDatabase) -> Result<(), anyhow::Error> {
+    async fn clear_log_data(db: &IdbDatabase) -> Result<(), anyhow::Error> {
         let data: HashMap<String, OldShortLogDataV16> = Self::get_all_logs_data_from_handle(db)
             .await
             .map_err(|err| anyhow!(err.as_string().unwrap()))?;
-        for (url, old) in data {
+        for (url, _) in data {
             log!("migrating", url.clone());
             let url = format!("https://dps.report/{url}");
-            let new = ShortLogData::from_v16(old, &url).await;
-            match new {
-                Ok(new) => {
-                    Self::add_log_data_from_handle(db, &url, &new).unwrap();
-                    log!("Migrated", url.clone());
-                }
-                Err(err) => {
-                    warn!("failed to migrate", url, err.to_string());
-                }
-            }
+            Self::remove_log_data(db, &url);
         }
         Ok(())
     }
@@ -476,5 +455,12 @@ impl<'db> IdbHandle {
                 None
             }
         }
+    }
+    pub fn remove_log_data(idb: &IdbDatabase, url: &str) {
+        let transaction = idb
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readwrite)
+            .unwrap();
+        let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
+        store.delete(&JsValue::from_str(url)).unwrap();
     }
 }
