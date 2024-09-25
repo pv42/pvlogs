@@ -111,12 +111,17 @@ impl Component for Timeline {
                         logs.push(log);
 
                     }).or_insert((log.data.get_start_time(), log.data.get_end_time(), vec![log]));
-                    let quickness1 = log.data.get_group_uptime( GW2SkillID::QuicknessBuff as i32, 1);
-                    let quickness2 = log.data.get_group_uptime( GW2SkillID::QuicknessBuff as i32, 2);
-                    let alac1 = log.data.get_group_uptime( GW2SkillID::AlacrityBuff as i32, 1);
-                    let alac2 = log.data.get_group_uptime( GW2SkillID::AlacrityBuff as i32, 2);
-                    let might1 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, 1);
-                    let might2 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, 2);
+                    let group_offset = if log.data.players.iter().filter(|x| x.sub_group == 1).count() == 0 {
+                        2
+                    } else {
+                        1
+                    };
+                    let quickness1 = log.data.get_group_uptime( GW2SkillID::QuicknessBuff as i32, group_offset);
+                    let quickness2 = log.data.get_group_uptime( GW2SkillID::QuicknessBuff as i32, group_offset + 1);
+                    let alac1 = log.data.get_group_uptime( GW2SkillID::AlacrityBuff as i32, group_offset);
+                    let alac2 = log.data.get_group_uptime( GW2SkillID::AlacrityBuff as i32, group_offset + 1);
+                    let might1 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, group_offset);
+                    let might2 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, group_offset + 1);
                     if log.data.boss_id != "bk" && log.data.boss_id != "tc" && log.data.boss_id != "esc" && log.data.boss_id != "trio" && log.data.boss_id != "rr" {
                         boon_table_data.push(BoonTableRowData {
                             boss_name: name,

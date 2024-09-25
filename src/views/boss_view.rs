@@ -159,6 +159,15 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
         Callback::from(move |_: _| {
             date_filters.set(LogDateFilter {
                 date_after: NaiveDate::from_ymd_opt(2023, 8, 22).unwrap(),
+                date_before: NaiveDate::from_ymd_opt(2024, 8, 19).unwrap(),
+            });
+        })
+    };
+    let set_date_jw = {
+        let date_filters = date_filters.clone();
+        Callback::from(move |_: _| {
+            date_filters.set(LogDateFilter {
+                date_after: NaiveDate::from_ymd_opt(2024, 8, 20).unwrap(),
                 date_before: NaiveDate::from_ymd_opt(2100, 12, 31).unwrap(),
             });
         })
@@ -230,7 +239,10 @@ pub fn boss_view(BossViewProps { boss_id }: &BossViewProps) -> Html {
                         <Button text="EoD" onclick={set_date_eod} outline={true} size={ButtonSize::Small}></Button>
                         <Button text="SoTo" onclick={set_date_soto} outline={true} size={ButtonSize::Small}></Button>
                         </ButtonGroup>
+                        <ButtonGroup>
+                        <Button text="JW" onclick={set_date_jw} outline={true} size={ButtonSize::Small}></Button>
                         <Button text="All" onclick={set_date_all} outline={true} size={ButtonSize::Small}></Button>
+                        </ButtonGroup>
                     </div>
                     <ButtonGroup>
                         <input type="checkbox" id="ckbCM" class="btn-check" name="CM" value="CM" checked={mode_filters.allow_cm} onchange={change_cm}/><label class="btn btn-outline-primary btn-sm" for="ckbCM">{"CM"}</label>

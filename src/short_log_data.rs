@@ -13,10 +13,7 @@ use elite_insight_json::{
 use gloo_console::log;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    builds::BuildGuesser,
-    views::import_view::{get_ei_data, GetEIError},
-};
+use crate::builds::BuildGuesser;
 
 #[derive(Clone, PartialEq, Deserialize, Serialize)]
 pub struct OldShortLogPlayerV13 {
@@ -98,23 +95,6 @@ pub struct OldShortLogDataV16 {
     pub week: u32,
     pub boss_id: String,
     pub players: Vec<OldShortLogPlayerV13>,
-}
-
-impl ShortLogData {
-    pub async fn from_v16(value: OldShortLogDataV16, url: &str) -> Result<Self, GetEIError> {
-        let ei_data = get_ei_data(url).await?;
-        // TODO wrong build guesser :(
-        let build_guesser = BuildGuesser::new();
-        let players = generate_short_players(&ei_data, &build_guesser);
-        Ok(ShortLogData {
-            duration: value.duration,
-            is_cm: value.is_cm,
-            start_time: value.start_time,
-            week: value.week,
-            boss_id: value.boss_id,
-            players,
-        })
-    }
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
@@ -334,8 +314,15 @@ fn get_uptime_by_phases(
     let phase_indices_and_len: Vec<_> = phases
         .iter()
         .enumerate()
-        .filter(|(_i, phase)| dps_phase_names.contains(&phase.name.as_str()))
-        .map(|(index, phase)| (index, phase.get_duration()))
+        .filter(|(_, phase)| dps_phase_names.contains(&phase.name.as_str()))
+        .map(|(index, _)| {
+            (
+                index,
+                player
+                    .active_time(PhaseIndex(index))
+                    .unwrap_or(Duration::zero()),
+            )
+        })
         .collect();
     let sum = phase_indices_and_len
         .iter()
@@ -347,7 +334,11 @@ fn get_uptime_by_phases(
             * len.num_milliseconds() as f64
             / sum as f64;
     }
-    uptime
+    if uptime.is_nan() {
+        0.0
+    } else {
+        uptime
+    }
 }
 
 fn get_uptime_dps_phases(ei_data: &EliteInsightData, player: &EIPlayer, buff_id: i64) -> f64 {

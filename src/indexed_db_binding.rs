@@ -18,7 +18,7 @@ use web_sys::IdbTransactionMode::{Readonly, Readwrite};
 use web_sys::{DomException, IdbIndexParameters};
 
 use crate::builds::BuildGuesser;
-use crate::short_log_data::{OldShortLogDataV13, OldShortLogDataV16, ShortLogData};
+use crate::short_log_data::OldShortLogDataV16;
 
 const LOGS_STORE_NAME: &str = "logs";
 const BUILDS_STORE_NAME: &str = "builds";
@@ -60,7 +60,6 @@ impl<'db> IdbHandle {
                 .any(|store_name| store_name == LOGS_STORE_NAME)
         {
             log!("Migrating log storage, new data required deleting old data");
-            
         }
         drop(db);
         let mut db_req: OpenDbRequest =
@@ -165,7 +164,7 @@ impl<'db> IdbHandle {
         for (url, _) in data {
             log!("migrating", url.clone());
             let url = format!("https://dps.report/{url}");
-            Self::remove_log_data(db, &url);
+            Self::remove_log_data(db, &url).await;
         }
         Ok(())
     }
@@ -259,7 +258,7 @@ impl<'db> IdbHandle {
     {
         let transaction = self
             .idbdb
-            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readwrite)
+            .transaction_on_one_with_mode(LOGS_STORE_NAME, Readonly)
             .unwrap();
         let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
         let range = JsValue::from_str(boss_id);
@@ -276,12 +275,8 @@ impl<'db> IdbHandle {
                             result.push(transformer(url.as_string().unwrap(), value));
                         }
                         Err(err) => {
-                            error!(
-                                "Failed to load log, deleting from db",
-                                &url,
-                                err.to_string()
-                            );
-                            store.delete(&url).unwrap();
+                            error!("Failed to load log", &url, err.to_string());
+                            //store.delete(&url).unwrap();
                         }
                     };
 
@@ -346,8 +341,16 @@ impl<'db> IdbHandle {
         let mut all_data = HashMap::new();
         loop {
             let url = cursor_result.primary_key().unwrap().as_string().unwrap();
-            let value = JsValueSerdeExt::into_serde(&cursor_result.value()).unwrap();
-            all_data.insert(url, value);
+            match JsValueSerdeExt::into_serde(&cursor_result.value()) {
+                Ok(value) => {
+                    all_data.insert(url, value);
+                }
+                Err(err) => {
+                    warn!("log is invalid:", &url, err.to_string());
+                    //store.delete(&JsValue::from_str(&url)).unwrap();
+                }
+            }
+
             if !cursor_result.continue_cursor().unwrap().await.unwrap() {
                 break;
             }
@@ -433,16 +436,28 @@ impl<'db> IdbHandle {
                     let mut result = vec![];
                     loop {
                         let url = cursor_result.primary_key().unwrap();
-                        let value = JsValueSerdeExt::into_serde(&cursor_result.value()).unwrap();
-                        if filter(&value) {
-                            let vt = transformer(url.as_string().unwrap(), value);
-                            result.push(vt);
+                        match JsValueSerdeExt::into_serde(&cursor_result.value()) {
+                            Ok(value) => {
+                                if filter(&value) {
+                                    let vt = transformer(url.as_string().unwrap(), value);
+                                    result.push(vt);
+                                }
+                            }
+                            Err(err) => {
+                                warn!(
+                                    "Failed to load log:",
+                                    &url,
+                                    err.to_string(),
+                                    &cursor_result.value()
+                                );
+                                //store.delete(&url).unwrap().await.unwrap();
+                            }
                         }
+
                         if !cursor_result.continue_cursor().unwrap().await.unwrap() {
                             break;
                         }
                     }
-                    log!("[DB FLWK RE]");
                     Some(result)
                 }
                 None => {
@@ -456,11 +471,16 @@ impl<'db> IdbHandle {
             }
         }
     }
-    pub fn remove_log_data(idb: &IdbDatabase, url: &str) {
+    pub async fn remove_log_data(idb: &IdbDatabase, url: &str) {
         let transaction = idb
             .transaction_on_one_with_mode(LOGS_STORE_NAME, Readwrite)
             .unwrap();
         let store = transaction.object_store(LOGS_STORE_NAME).unwrap();
-        store.delete(&JsValue::from_str(url)).unwrap();
+        store
+            .delete(&JsValue::from_str(url.split('/').last().unwrap()))
+            .unwrap()
+            .await
+            .unwrap();
+        log!("deleted ", url);
     }
 }
