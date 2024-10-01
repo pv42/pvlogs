@@ -27,11 +27,12 @@ pub fn pie_chart(PieChartProps { data }: &PieChartProps) -> Html {
         ));
         thau += angle;
     }
-    let labels = data.iter().map(|(color, _value, label)| {
+    let labels = data.iter().map(|(color, value, label)| {
         html! {
             <>
             <span class="pie-chart-legend-color" style={format!("background:{};", color.0)}/>
             <span class="pie-chart-legend-name">{label}</span>
+            <span class="pie-chart-legend-value">{format!("{:.0}:{:02}", value / 60., value % 60.)}</span>
             <br/>
             </>
         }

@@ -6,6 +6,7 @@ use chrono::{DateTime, Datelike, IsoWeek, NaiveDate, Utc};
 use elite_insight_json::gw2_data::{self, GW2SkillID};
 use gloo_console::log;
 use yew::prelude::*;
+use yew::virtual_dom::VNode;
 use yew_bootstrap::component::{Button, ButtonSize, Spinner};
 use yew_bootstrap::util::Color as BTSColor;
 
@@ -83,61 +84,12 @@ impl Component for Timeline {
             let days = self.logs.iter().map(|(date, logs)| {
                 let mut logs_sorted = logs.clone();
                 logs_sorted.sort_by(|log1, log2| log1.data.start_time.cmp(&log2.data.start_time));
-                let mut logs_html = vec![];
-                let mut last_end = 0;
-                let mut wing_data: HashMap<i32, (DateTime<chrono::prelude::Utc>, DateTime<chrono::prelude::Utc>, Vec<&ShortLogInfo>)> = HashMap::new();
-                let mut boon_table_data = vec![];
-                for (index, log) in logs_sorted.iter().enumerate() {
-                    let encounter = gw2_data::get_encounter_by_id(&log.data.boss_id);
-                    let wing = encounter.clone().map(|enc| enc.wing).unwrap_or(0);
-                    let name = encounter.map(|enc| enc.short_name).unwrap_or_else(||log.data.boss_id.clone());
-                    let mut spacer_width = (log.data.start_time - last_end) as f64 / scale;
-                    if spacer_width > 400.0 {
-                        spacer_width = 100.0;
-                    }
-                    logs_html.push(html!{
-                        <>
-                        if index > 0 {
-                            <span class="timeline-spacer" style={format!("width: {spacer_width:.1}px;")}></span>
-                        }
-                        <span style={format!("width: {:.1}px; display: inline-block; line-height: 16px; overflow: hidden; background:linear-gradient(var(--successful-bg-color) 80%, {} 20%); height: 40px;", log.data.duration as f64 / scale, WING_COLORS[wing as usize])}>{name.clone()}</span>
-                        </>
-                    });
-                    last_end = log.data.start_time + log.data.duration;
-
-                    wing_data.entry(wing).and_modify(|(start, end, logs)|{
-                        *start = min(*start, log.data.get_start_time());
-                        *end = max(*end, log.data.get_end_time());
-                        logs.push(log);
-
-                    }).or_insert((log.data.get_start_time(), log.data.get_end_time(), vec![log]));
-                    let group_offset = if log.data.players.iter().filter(|x| x.sub_group == 1).count() == 0 {
-                        2
-                    } else {
-                        1
-                    };
-                    let quickness1 = log.data.get_group_uptime( GW2SkillID::QuicknessBuff as i32, group_offset);
-                    let quickness2 = log.data.get_group_uptime( GW2SkillID::QuicknessBuff as i32, group_offset + 1);
-                    let alac1 = log.data.get_group_uptime( GW2SkillID::AlacrityBuff as i32, group_offset);
-                    let alac2 = log.data.get_group_uptime( GW2SkillID::AlacrityBuff as i32, group_offset + 1);
-                    let might1 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, group_offset);
-                    let might2 = log.data.get_group_uptime( GW2SkillID::MightBuff as i32, group_offset + 1);
-                    if log.data.boss_id != "bk" && log.data.boss_id != "tc" && log.data.boss_id != "esc" && log.data.boss_id != "trio" && log.data.boss_id != "rr" {
-                        boon_table_data.push(BoonTableRowData {
-                            boss_name: name,
-                            quickness1,
-                            quickness2,
-                            alac1,
-                            alac2,
-                            might1,
-                            might2,
-                        });
-                    }
-                }
+                let (logs_html, boon_table_data, wing_data, start, end) = process_logs(&logs_sorted, scale);
+                
+                let avg_uptime = boon_table_data.iter().map(|btr| (btr.alac1 + btr.alac2 + btr.quickness1 + btr.quickness2 + btr.might1 * 4. + btr.might2 * 4.) / 6.).sum::<f64>() / boon_table_data.len() as f64;
                 let mut wing_data: Vec<_>= wing_data.into_iter().collect();
                 wing_data.sort_by(|(_, (sa, _ ,_ )),(_, (sb, _ ,_ ))| sa.cmp(sb));
-                let start = logs_sorted.first().map(|log| log.data.get_start_time()).unwrap_or_default();
-                let end = logs_sorted.last().map(|log| log.data.get_end_time()).unwrap_or_default();
+                
                 let duration =  end - start;
                 let dur_hrs = duration.num_hours();
                 let dur_mins = duration.num_minutes() % 60;
@@ -195,16 +147,19 @@ impl Component for Timeline {
                                 <table>
                                     <tr>
                                         <td>{ "Start" }</td>
-                                        <td>{ start.format("%H:%M:%S").to_string() }</td>
+                                        <td>{ start.format("%H:%M:%S %Z").to_string() }</td>
                                     </tr><tr>
                                         <td>{ "End" } </td>
-                                        <td>{ end.format("%H:%M:%S").to_string() } </td>
+                                        <td>{ end.format("%H:%M:%S %Z").to_string() } </td>
                                     </tr><tr>
                                         <td>{ "Duration" } </td>
                                         <td>{ format!("{dur_hrs}:{dur_mins:02}:{dur_secs:02}") } </td>
                                     </tr><tr>
                                         <td>{ "Kills" } </td>
-                                        <td>{ logs_sorted.len() } </td>
+                                        <td>{ logs.len() } </td>
+                                    </tr><tr>
+                                        <td>{ "Avg. Boons" } </td>
+                                        <td>{ format!("{avg_uptime:.1}%")}</td>
                                     </tr>
                                 </table>
                             </div>
@@ -261,6 +216,117 @@ impl Component for Timeline {
             self.is_loading = true;
         }
     }
+}
+
+fn process_logs<'a>(
+    logs_sorted: &'a Vec<ShortLogInfo>,
+    scale: f64,
+) -> (
+    Vec<VNode>,
+    Vec<BoonTableRowData>,
+    HashMap<
+        i32,
+        (
+            DateTime<chrono::prelude::Utc>,
+            DateTime<chrono::prelude::Utc>,
+            Vec<&'a ShortLogInfo>,
+        ),
+    >,
+    DateTime<Utc>,
+    DateTime<Utc>,
+) {
+    let mut logs_html = vec![];
+    let mut last_end = 0;
+    let mut wing_data: HashMap<
+        i32,
+        (
+            DateTime<chrono::prelude::Utc>,
+            DateTime<chrono::prelude::Utc>,
+            Vec<&ShortLogInfo>,
+        ),
+    > = HashMap::new();
+    let mut boon_table_data = vec![];
+    for (index, log) in logs_sorted.iter().enumerate() {
+        let encounter = gw2_data::get_encounter_by_id(&log.data.boss_id);
+        let wing = encounter.clone().map(|enc| enc.wing).unwrap_or(0);
+        let name = encounter
+            .map(|enc| enc.short_name)
+            .unwrap_or_else(|| log.data.boss_id.clone());
+        let mut spacer_width = (log.data.start_time - last_end) as f64 / scale;
+        if spacer_width > 400.0 {
+            spacer_width = 100.0;
+        }
+        logs_html.push(html!{
+                        <>
+                        if index > 0 {
+                            <span class="timeline-spacer" style={format!("width: {spacer_width:.1}px;")}></span>
+                        }
+                        <span style={format!("width: {:.1}px; display: inline-block; line-height: 16px; overflow: hidden; background:linear-gradient(var(--successful-bg-color) 80%, {} 20%); height: 40px;", log.data.duration as f64 / scale, WING_COLORS[wing as usize])}>{name.clone()}</span>
+                        </>
+                    });
+        last_end = log.data.start_time + log.data.duration;
+
+        wing_data
+            .entry(wing)
+            .and_modify(|(start, end, logs)| {
+                *start = min(*start, log.data.get_start_time());
+                *end = max(*end, log.data.get_end_time());
+                logs.push(log);
+            })
+            .or_insert((
+                log.data.get_start_time(),
+                log.data.get_end_time(),
+                vec![log],
+            ));
+        let group_offset = if log.data.players.iter().filter(|x| x.sub_group == 1).count() == 0 {
+            2
+        } else {
+            1
+        };
+        let quickness1 = log
+            .data
+            .get_group_uptime(GW2SkillID::QuicknessBuff as i32, group_offset);
+        let quickness2 = log
+            .data
+            .get_group_uptime(GW2SkillID::QuicknessBuff as i32, group_offset + 1);
+        let alac1 = log
+            .data
+            .get_group_uptime(GW2SkillID::AlacrityBuff as i32, group_offset);
+        let alac2 = log
+            .data
+            .get_group_uptime(GW2SkillID::AlacrityBuff as i32, group_offset + 1);
+        let might1 = log
+            .data
+            .get_group_uptime(GW2SkillID::MightBuff as i32, group_offset);
+        let might2 = log
+            .data
+            .get_group_uptime(GW2SkillID::MightBuff as i32, group_offset + 1);
+        if log.data.boss_id != "bk"
+            && log.data.boss_id != "tc"
+            && log.data.boss_id != "esc"
+            && log.data.boss_id != "trio"
+            && log.data.boss_id != "rr"
+        {
+            boon_table_data.push(BoonTableRowData {
+                boss_name: name,
+                quickness1,
+                quickness2,
+                alac1,
+                alac2,
+                might1,
+                might2,
+            });
+        }
+    }
+    let start = logs_sorted
+        .first()
+        .map(|log| log.data.get_start_time())
+        .unwrap_or_default();
+    let end = logs_sorted
+        .last()
+        .map(|log| log.data.get_end_time())
+        .unwrap_or_default();
+    (logs_html, boon_table_data, wing_data, start, end)
 }
 
 impl Timeline {
