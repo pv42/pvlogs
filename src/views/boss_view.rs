@@ -12,6 +12,7 @@ use crate::components::boss_details::BossDetails;
 use crate::components::boss_details::{LogCountData, LogDateFilter, LogModeFilter};
 use crate::components::build_filter::BuildFilter;
 use crate::yew_main::Route;
+use crate::yew_main::WING_COLORS;
 use elite_insight_json::gw2_data;
 use elite_insight_json::gw2_data::GW2Encounter;
 
@@ -362,7 +363,7 @@ pub fn bosses_nav(
                 classes!("boss-nav-img")
             };
             html! {
-                <img class={class} onclick={on_boss_select} title={boss.name.clone()}
+                <img class={class} onclick={on_boss_select} title={boss.name.clone()} style={format!("background: {}",WING_COLORS[boss.wing as usize])}
                     src={format!("/img/boss/{}.png", boss.name_id)} alt= {boss.name_id.clone()} />
             }
         })
@@ -414,7 +415,7 @@ pub fn bosses_nav2(
                 classes!("boss-nav-img")
             };
             html! {
-                <img class={class} onclick={on_boss_select} title={boss.name.clone()}
+                <img class={class} onclick={on_boss_select} title={boss.name.clone()} style={format!("background: {}",WING_COLORS[boss.wing as usize])}
                     src={format!("/img/boss/{}.png", boss.name_id)} alt= {boss.name_id.clone()} />
             }
         })

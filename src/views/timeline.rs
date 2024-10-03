@@ -9,6 +9,7 @@ use yew::prelude::*;
 use yew::virtual_dom::VNode;
 use yew_bootstrap::component::{Button, ButtonSize, Spinner};
 use yew_bootstrap::util::Color as BTSColor;
+use crate::yew_main::WING_COLORS;
 
 use crate::components::custom_header_accordion::{
     CustomHeaderAccordion, CustomHeaderAccordionItem,
@@ -36,11 +37,6 @@ pub struct Timeline {
     logs: Vec<(NaiveDate, Vec<ShortLogInfo>)>,
     oldest_week_loaded: IsoWeek,
 }
-
-const WING_COLORS: [&str; 14] = [
-    "black", "#DE5B49", "#E37B40", "#F0CA4D", "#347F1F", "#41a7b0", "#2A42A9", "#4F0080",
-    "#42f7ff", "#55a10a", "#d3a047", "gray", "gray", "gray",
-];
 
 impl Component for Timeline {
     type Message = TimelineMessage;

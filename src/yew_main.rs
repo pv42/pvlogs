@@ -64,3 +64,8 @@ fn switch(routes: Route) -> Html {
 pub fn yew_main() {
     yew::Renderer::<App>::new().render();
 }
+
+pub const WING_COLORS: [&str; 14] = [
+    "black", "#DE5B49", "#E37B40", "#F0CA4D", "#347F1F", "#41a7b0", "#2A42A9", "#4F0080",
+    "#42f7ff", "#55a10a", "#d3a047", "gray", "gray", "gray",
+];

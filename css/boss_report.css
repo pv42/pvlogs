@@ -85,7 +85,7 @@ html[data-bs-theme="dark"] .icon-heal {
     height: 39px;
     display: inline-block;
     overflow: hidden;
-    padding: 1px;
+    padding: 2px;
     box-sizing: content-box;
     margin: 1px;
     cursor: pointer;
@@ -100,7 +100,7 @@ html[data-bs-theme="dark"] .icon-heal {
     display: inline-block;
     box-sizing: content-box;
     overflow: hidden;
-    padding: 1px;
+    padding: 2px;
     margin: -1px;
     border-radius: 50%;
 }

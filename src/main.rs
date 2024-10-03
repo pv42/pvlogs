@@ -3,7 +3,7 @@ mod components;
 mod indexed_db_binding;
 mod short_log_data;
 mod views;
-mod yew_main;
+pub mod yew_main;
 
 fn main() {
     yew_main::yew_main();
